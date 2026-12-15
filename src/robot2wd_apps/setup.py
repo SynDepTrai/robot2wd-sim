@@ -17,5 +17,10 @@ setup(
     maintainer_email="dev@robot2wd.local",
     description="Tuần tra waypoint và script đánh giá cho robot 2WD",
     license="Apache-2.0",
-    entry_points={"console_scripts": ["patrol = robot2wd_apps.patrol:main"]},
+    entry_points={"console_scripts": [
+        "patrol = robot2wd_apps.patrol:main",
+        "eval_umbmark = robot2wd_apps.eval_umbmark:main",
+        "eval_nav = robot2wd_apps.eval_nav:main",
+        "eval_ekf_compare = robot2wd_apps.eval_ekf_compare:main",
+    ]},
 )

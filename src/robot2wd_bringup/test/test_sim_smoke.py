@@ -85,3 +85,17 @@ def test_robot_stays_level_after_driving_and_braking(probe):
     pitch = math.degrees(math.atan2(-ax, math.hypot(ay, az)))
     roll = math.degrees(math.atan2(ay, az))
     assert abs(pitch) < 3.0 and abs(roll) < 3.0, f"pitch={pitch:.1f}° roll={roll:.1f}°"
+
+
+def test_ground_truth_pose_tracks_real_motion(probe):
+    """Phục vụ đánh giá: /ground_truth/pose phải cho vị trí thật của robot trong Gazebo."""
+    from geometry_msgs.msg import PoseStamped
+    probe.watch("/ground_truth/pose", PoseStamped)
+    probe.watch("/odom/unfiltered", Odometry)
+    truth = probe.msgs["/ground_truth/pose"]
+    assert probe.spin_until(lambda: len(truth) > 0, 60), "không có /ground_truth/pose"
+    x0, y0 = truth[-1].pose.position.x, truth[-1].pose.position.y
+    _drive(probe, 0.10, 0.0, 5.0)
+    probe.spin_until(lambda: False, 1.0)
+    x1, y1 = truth[-1].pose.position.x, truth[-1].pose.position.y
+    assert abs(math.hypot(x1 - x0, y1 - y0) - 0.5) < 0.06
