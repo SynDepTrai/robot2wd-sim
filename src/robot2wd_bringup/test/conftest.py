@@ -32,7 +32,7 @@ class Probe(Node):
         return False
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def sim():
     proc = subprocess.Popen(
         ["ros2", "launch", "robot2wd_bringup", "sim.launch.py", "headless:=true"],

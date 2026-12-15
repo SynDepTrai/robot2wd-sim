@@ -22,7 +22,7 @@
     <visual><origin xyz="0 0 ${cz/2}"/><geometry><box size="${cx} ${cy} ${cz}"/></geometry>
       <material name="mica"><color rgba="0.7 0.8 0.9 0.6"/></material></visual>
     <collision><origin xyz="0 0 ${cz/2}"/><geometry><box size="${cx} ${cy} ${cz}"/></geometry></collision>
-    <inertial><origin xyz="0 0 ${cz/2}"/><mass value="${cm}"/>
+    <inertial><origin xyz="${P['chassis_cg_x']} 0 ${cz/2}"/><mass value="${cm}"/>
       <inertia ixx="${cm*(cy*cy+cz*cz)/12}" iyy="${cm*(cx*cx+cz*cz)/12}" izz="${cm*(cx*cx+cy*cy)/12}" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
 
@@ -78,8 +78,8 @@
       <max_angular_velocity>${P['max_angular']}</max_angular_velocity>
       <min_angular_velocity>${-P['max_angular']}</min_angular_velocity>
       <topic>/cmd_vel</topic>
-      <odom_topic>/odom/unfiltered</odom_topic>
-      <tf_topic>/odom/unfiltered_tf</tf_topic>
+      <odom_topic>/odom/gz</odom_topic>
+      <tf_topic>/odom/gz_tf</tf_topic>
       <frame_id>odom</frame_id>
       <child_frame_id>base_footprint</child_frame_id>
       <odom_publisher_frequency>30</odom_publisher_frequency>

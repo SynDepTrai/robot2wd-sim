@@ -25,6 +25,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("headless", default_value="true"),
         DeclareLaunchArgument("use_sim_time", default_value="true"),
+        DeclareLaunchArgument("odom_ang_bias", default_value="0.0"),
         SetEnvironmentVariable("LIBGL_ALWAYS_SOFTWARE", "1"),
         ExecuteProcess(
             cmd=["gz", "sim", "-s", "-r", "--headless-rendering", world],
@@ -39,4 +40,7 @@ def generate_launch_description():
         Node(package="ros_gz_bridge", executable="parameter_bridge", output="screen",
              parameters=[{"config_file": os.path.join(bringup, "config", "bridge.yaml"),
                           "use_sim_time": use_sim_time}]),
+        Node(package="robot2wd_bringup", executable="odom_noise", output="screen",
+             parameters=[{"use_sim_time": use_sim_time,
+                          "ang_bias": ParameterValue(LaunchConfiguration("odom_ang_bias"), value_type=float)}]),
     ])

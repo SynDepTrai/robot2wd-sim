@@ -9,6 +9,7 @@ robot2wd:
   chassis_x: 0.25         # m. Mica 20x25 cm (BOM dòng 31)
   chassis_y: 0.20         # m
   chassis_z: 0.09         # m. Khung 2 tầng, cách nhau 50 mm
+  chassis_cg_x: 0.04      # m, trọng tâm lệch về phía bánh mắt trâu so với trục bánh. ASSUMPTION: đặt pin/Pi lệch trước để robot không ngửa khi phanh
   chassis_mass: 1.6       # kg. ASSUMPTION: pin 3S ~0,2 + Pi + động cơ + khung
   lidar_height: 0.12      # m trên mặt đất. ASSUMPTION: tầng 2 + đế LiDAR
   lidar_range_min: 0.15   # m. RPLIDAR A1M8 datasheet

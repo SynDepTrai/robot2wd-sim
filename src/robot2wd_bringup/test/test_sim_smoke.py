@@ -57,3 +57,31 @@ def test_cmd_vel_clamped(probe):
                       end.pose.pose.position.y - start.pose.pose.position.y)
     assert dist / dt <= 0.15, (dist, dt)
     assert dist / dt >= 0.10  # vẫn chạy được, chỉ bị kẹp ở 0,14
+
+
+def test_scan_sees_room_not_own_body(probe):
+    """Regression: LiDAR đặt trong khối khung thì mọi tia trúng thân robot (range ~0)."""
+    probe.watch("/scan", LaserScan)
+    assert probe.spin_until(lambda: len(probe.msgs["/scan"]) >= 2, 60)
+    scan = probe.msgs["/scan"][-1]
+    valid = [r for r in scan.ranges if math.isfinite(r) and r >= scan.range_min]
+    assert len(valid) >= 0.9 * len(scan.ranges), f"chỉ {len(valid)}/{len(scan.ranges)} tia hợp lệ"
+    # Thân robot nằm trong bán kính ~0,16 m; sim chia sẻ giữa các test nên robot có thể đã di chuyển,
+    # nhưng hộp/tường gần nhất vẫn cách xa hơn 0,3 m. Tia < 0,3 m nghĩa là LiDAR thấy chính thân robot.
+    assert min(valid) > 0.3, f"tia gần nhất {min(valid):.2f} m: LiDAR đang thấy thân robot"
+
+
+def test_robot_stays_level_after_driving_and_braking(probe):
+    """Regression: trọng tâm trùng trục bánh khiến robot ngửa ra sau khi phanh (LiDAR nghiêng, SLAM hỏng)."""
+    probe.watch("/imu/data", Imu)
+    probe.watch("/odom/unfiltered", Odometry)
+    _drive(probe, 0.14, 0.0, 5.0)  # chạy rồi _drive tự phát lệnh dừng
+    probe.msgs["/imu/data"].clear()
+    probe.spin_until(lambda: len(probe.msgs["/imu/data"]) >= 100, 30)  # ~2 s sau khi dừng
+    imus = probe.msgs["/imu/data"][-100:]
+    ax = sum(m.linear_acceleration.x for m in imus) / len(imus)
+    ay = sum(m.linear_acceleration.y for m in imus) / len(imus)
+    az = sum(m.linear_acceleration.z for m in imus) / len(imus)
+    pitch = math.degrees(math.atan2(-ax, math.hypot(ay, az)))
+    roll = math.degrees(math.atan2(ay, az))
+    assert abs(pitch) < 3.0 and abs(roll) < 3.0, f"pitch={pitch:.1f}° roll={roll:.1f}°"
