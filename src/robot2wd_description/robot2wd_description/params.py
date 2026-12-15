@@ -1,0 +1,38 @@
+"""Đọc thông số robot từ robot_params.yaml (nguồn duy nhất)."""
+import os
+from dataclasses import dataclass, fields
+
+import yaml
+
+
+@dataclass(frozen=True)
+class RobotParams:
+    wheel_diameter: float
+    wheel_width: float
+    track: float
+    max_linear: float
+    max_angular: float
+    chassis_x: float
+    chassis_y: float
+    chassis_z: float
+    chassis_mass: float
+    lidar_height: float
+    lidar_range_min: float
+    lidar_range_max: float
+    lidar_hz: float
+    lidar_samples: int
+    imu_gyro_noise: float
+    imu_accel_noise: float
+
+
+def default_params_path() -> str:
+    from ament_index_python.packages import get_package_share_directory
+
+    return os.path.join(get_package_share_directory("robot2wd_description"), "config", "robot_params.yaml")
+
+
+def load_params(path: str | None = None) -> RobotParams:
+    path = path or default_params_path()
+    with open(path, encoding="utf-8") as f:
+        data = yaml.safe_load(f)["robot2wd"]
+    return RobotParams(**{f.name: data[f.name] for f in fields(RobotParams)})

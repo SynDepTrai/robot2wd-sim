@@ -1,0 +1,19 @@
+# Nguồn thông số duy nhất của robot. Xacro, Nav2, EKF và các node đều đọc từ đây.
+# Mọi giá trị ghi rõ nguồn; giả định ghi "ASSUMPTION" để đo lại trên robot thật.
+robot2wd:
+  wheel_diameter: 0.065   # m. Người dùng xác nhận 6,5 cm (BOM dòng 29)
+  wheel_width: 0.03       # m. Người dùng đo (bánh dày 3 cm)
+  track: 0.23             # m, tâm-tâm. = 0,26 (mép ngoài - mép ngoài, người dùng đo) - wheel_width
+  max_linear: 0.14        # m/s. 50 rpm x pi x 0,065 = 0,17 lý thuyết, trừ sụt áp L298N
+  max_angular: 1.0        # m/rad/s
+  chassis_x: 0.25         # m. Mica 20x25 cm (BOM dòng 31)
+  chassis_y: 0.20         # m
+  chassis_z: 0.09         # m. Khung 2 tầng, cách nhau 50 mm
+  chassis_mass: 1.6       # kg. ASSUMPTION: pin 3S ~0,2 + Pi + động cơ + khung
+  lidar_height: 0.12      # m trên mặt đất. ASSUMPTION: tầng 2 + đế LiDAR
+  lidar_range_min: 0.15   # m. RPLIDAR A1M8 datasheet
+  lidar_range_max: 12.0   # m. RPLIDAR A1M8 datasheet
+  lidar_hz: 5.5           # Hz. RPLIDAR A1M8 datasheet (điển hình)
+  lidar_samples: 360      # mẫu/vòng. ASSUMPTION: giảm từ ~1450 để Pi 4 / sandbox chạy nhẹ
+  imu_gyro_noise: 0.005   # rad/s. ASSUMPTION: MPU6050 rẻ tiền
+  imu_accel_noise: 0.05   # m/s^2. ASSUMPTION: MPU6050 rẻ tiền
