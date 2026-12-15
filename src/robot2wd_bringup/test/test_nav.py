@@ -36,24 +36,6 @@ def _pose(x, y, yaw):
     return p
 
 
-@pytest.fixture(scope="module")
-def navigator(sim):
-    nav = subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "nav.launch.py", f"map:={MAP}"],
-                           stdout=open("/tmp/robot2wd_nav_test.log", "w"), stderr=subprocess.STDOUT,
-                           start_new_session=True)
-    n = BasicNavigator()
-    n.set_parameters([Parameter("use_sim_time", Parameter.Type.BOOL, True)])
-    n.setInitialPose(_pose(0.0, 0.0, 0.0))
-    n.waitUntilNav2Active()
-    yield n
-    n.destroy_node()
-    os.killpg(os.getpgid(nav.pid), signal.SIGINT)
-    try:
-        nav.wait(timeout=30)
-    except subprocess.TimeoutExpired:
-        os.killpg(os.getpgid(nav.pid), signal.SIGKILL)
-
-
 def _run_goal(nav, goal, timeout=150):
     nav.goToPose(_pose(*goal))
     end = time.time() + timeout

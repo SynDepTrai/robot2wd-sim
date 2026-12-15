@@ -10,7 +10,7 @@ PIDS=()
 cleanup() {
   for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -TERM -- "-$p" 2>/dev/null || true; done
   sleep 3
-  pkill -KILL -f "gz sim -" 2>/dev/null || true  # gz sim bỏ qua SIGTERM
+  pkill -KILL -f "^gz sim " 2>/dev/null || true  # gz sim bỏ qua SIGTERM
 }
 trap cleanup EXIT
 setsid ros2 launch robot2wd_bringup sim.launch.py headless:=true > /tmp/make_map_sim.log 2>&1 & PIDS+=($!)
