@@ -6,7 +6,7 @@ bằng `real.launch.py`.
 
 ```
 src/
-  robot2wd_description/   thông số robot (robot_params.yaml, nguồn duy nhất) + URDF xacro
+  robot2wd_description/   thông số robot (robot_params.yaml) + URDF xacro
   robot2wd_bringup/       world, bridge, launch (sim / slam / nav / real), config EKF, slam_toolbox, Nav2, map
   robot2wd_apps/          patrol (waypoint), metrics, eval_umbmark / eval_nav / eval_ekf_compare
 scripts/                  cài môi trường, tạo map, chạy thí nghiệm
@@ -44,8 +44,9 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 # hoặc tự động: chạy một vòng và lưu src/robot2wd_bringup/maps/room.*
 bash scripts/make_room_map.sh
 
-# Terminal 2b: điều hướng trên map có sẵn (đặt pose ban đầu bằng "2D Pose Estimate" trong RViz)
-ros2 launch robot2wd_bringup nav.launch.py map:=$(ros2 pkg prefix robot2wd_bringup)/share/robot2wd_bringup/maps/room.yaml
+# Terminal 2b: điều hướng trên map có sẵn. Trong sim robot bắt đầu ở gốc map nên thêm set_initial_pose:=true;
+# trên robot thật bỏ tham số này và đặt pose bằng "2D Pose Estimate" trong RViz (Nav2 chờ tối đa 300 s)
+ros2 launch robot2wd_bringup nav.launch.py set_initial_pose:=true map:=$(ros2 pkg prefix robot2wd_bringup)/share/robot2wd_bringup/maps/room.yaml
 
 # Terminal 3: tuần tra các waypoint có tên (file mẫu: src/robot2wd_apps/config/waypoints.yaml)
 ros2 run robot2wd_apps patrol --ros-args -p waypoints:=src/robot2wd_apps/config/waypoints.yaml -p loops:=2 -p use_sim_time:=true
@@ -67,13 +68,20 @@ bash scripts/run_eval.sh ekf                             # EKF có IMU và khôn
 Vị trí thật lấy từ Gazebo (`/ground_truth/pose`), chỉ có trong mô phỏng. Nhiễu odometry của sim
 (`odom_noise`: 2% vận tốc dài, 3% vận tốc góc, thêm `odom_ang_bias` rad/s) được thêm vào vì odom gốc của Gazebo hoàn hảo.
 
-Kết quả mẫu (1 lần chạy mỗi loại, chỉ để kiểm tra pipeline, chưa đủ để kết luận thống kê):
+Kết quả mẫu sau khi sửa lỗi nhiễu odometry (nhiễu giờ nằm trong cả pose lẫn twist nên EKF thật sự nhận được).
+Số lần chạy rất ít, chỉ để kiểm tra pipeline, chưa đủ để kết luận thống kê:
 
 | Thí nghiệm | Cấu hình | Kết quả |
 |---|---|---|
-| UMBmark, cạnh 1,5 m | `odom_ang_bias` 0,01 rad/s | sai số điểm cuối 0,21 m, lệch hướng ±0,20 rad (đổi dấu theo chiều) |
-| EKF có/không IMU | `odom_ang_bias` 0,02 rad/s | sai số hướng 0,21 rad (có IMU) so với 0,94 rad (không IMU); vị trí 0,18 m so với 0,86 m |
-| Nav2, 3 đích ngẫu nhiên | seed 0 | 3/3 thành công, sai số vị trí thật trung bình 0,076 m |
+| UMBmark, cạnh 1,5 m, 2 lần mỗi chiều | `odom_ang_bias` 0,01 rad/s | ngược chiều kim đồng hồ: sai số điểm cuối 0,09 và 0,10 m, lệch hướng +0,09 rad; cùng chiều: 0,15 và 0,16 m, lệch hướng −0,15 rad |
+| EKF có/không IMU, 1 lần chạy | `odom_ang_bias` 0,02 rad/s | sai số hướng 0,45 rad (có IMU) so với 0,68 rad (không IMU); vị trí 0,40 m so với 0,60 m |
+| Nav2, 5 đích ngẫu nhiên (seed 0) | mặc định | 5/5 thành công; sai số vị trí thật trung bình 0,093 m, lớn nhất 0,130 m |
+
+Lưu ý khi đọc các số trên:
+- IMU giúp giảm sai số hướng nhưng chưa nhiều như kỳ vọng. Chưa điều tra nguyên nhân; một nghi vấn là cầu nối Gazebo không điền
+  covariance cho IMU nên EKF khó cân đối độ tin cậy giữa IMU và encoder.
+- Robot lái theo ước lượng của EKF **không có IMU** trong thí nghiệm EKF, nên hình vuông thật bị lệch theo nguồn kém nhất.
+- UMBmark có sai số khác nhau giữa hai chiều (0,09 so với 0,15 m), đúng với đặc trưng sai số hệ thống kiểu UMBmark; cần nhiều lần chạy hơn để tách các loại sai số.
 
 ## 4. Chạy trên robot thật
 
@@ -89,7 +97,9 @@ Launch thật không chứa node mô phỏng nào (không có `odom_noise`, khô
 
 ## 5. Giả định cần đo lại trên robot thật
 
-Tất cả nằm trong `src/robot2wd_description/config/robot_params.yaml`; sửa ở đó rồi build lại.
+Các giá trị nằm trong `src/robot2wd_description/config/robot_params.yaml`. File này sinh URDF và là nguồn tốc độ cho script khám phá map.
+Cấu hình Nav2 (`nav2_params.yaml`: tốc độ, footprint) **ghi tay lại** các giá trị đó; sau khi sửa `robot_params.yaml` phải sửa theo,
+và `test_params_consistency.py` sẽ báo lỗi nếu hai bên lệch nhau.
 
 | Thông số | Giá trị | Nguồn |
 |---|---|---|

@@ -28,6 +28,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--side", type=float, default=1.5)
     ap.add_argument("--start", default="-0.5,0.2")
+    ap.add_argument("--ready-timeout", type=float, default=60.0, help="giây thật chờ sim/EKF sẵn sàng")
     ap.add_argument("--out", default="results/ekf_compare.csv")
     args = ap.parse_args(argv)
     sx, sy = (float(v) for v in args.start.split(","))
@@ -36,7 +37,7 @@ def main(argv=None) -> int:
     node = EvalNode("eval_ekf_compare", odom_topics=tuple(TOPICS.values()))
     rows = []
     try:
-        if not all(node.wait_ready(t) for t in TOPICS.values()):
+        if not all(node.wait_ready(t, timeout=args.ready_timeout) for t in TOPICS.values()):
             print("LỖI: thiếu /ground_truth/pose hoặc /odom/with_imu, /odom/no_imu", file=sys.stderr)
             return 1
         place_robot(sx, sy, 0.0)
@@ -64,6 +65,9 @@ def main(argv=None) -> int:
         print(f"EKF_COMPARE final yaw_err with_imu={abs(float(last[1])):.4f} rad  no_imu={abs(float(last[3])):.4f} rad")
         print(f"EKF_COMPARE final pos_err with_imu={float(last[2]):.3f} m  no_imu={float(last[4]):.3f} m")
         return 0
+    except TimeoutError as e:
+        print(f"LỖI: {e}", file=sys.stderr)
+        return 1
     finally:
         node.cmd(0.0, 0.0)
         node.destroy_node()

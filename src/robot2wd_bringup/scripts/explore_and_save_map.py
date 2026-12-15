@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lái robot một vòng quanh phòng (chậm <= 0,14 m/s) rồi lưu map bằng nav2 map_saver_cli.
+"""Lái robot một vòng quanh phòng (tốc độ = max_linear trong robot_params.yaml) rồi lưu map bằng nav2 map_saver_cli.
 
 Dùng: explore_and_save_map.py --out maps/room
 Vị trí điều khiển lấy từ TF map->base_footprint (đã được SLAM hiệu chỉnh), dự phòng bằng /odom.
@@ -9,17 +9,20 @@ import math
 import os
 import subprocess
 import sys
+import time
 
 import rclpy
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import OccupancyGrid
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
+from robot2wd_description.params import load_params
 from tf2_ros import Buffer, TransformListener
 
 # Vòng đi quanh phòng 6x6 m, tránh 3 hộp (xem worlds/room.sdf)
 WAYPOINTS = [(2.2, -0.5), (2.2, -2.4), (-2.2, -2.4), (-2.2, 2.2), (2.2, 2.2), (2.2, -0.5), (0.0, 0.0)]
-MAX_V, TURN_W, GOAL_TOL = 0.14, 0.6, 0.15
+MAX_V = load_params().max_linear  # nguồn: robot_params.yaml
+TURN_W, GOAL_TOL = 0.6, 0.15
 
 
 def wrap(a):
@@ -50,16 +53,16 @@ class Explorer(Node):
         return t.transform.translation.x, t.transform.translation.y, yaw
 
     def wait_ready(self, timeout=120.0):
-        end = self.get_clock().now().nanoseconds + int(timeout * 1e9)
-        while self.get_clock().now().nanoseconds < end:
+        end = time.monotonic() + timeout  # đồng hồ thật: khi sim không chạy, đồng hồ ROS (use_sim_time) đứng yên
+        while time.monotonic() < end:
             rclpy.spin_once(self, timeout_sec=0.1)
             if self.map_seen and self.pose() is not None:
                 return True
         return False
 
-    def goto(self, gx, gy, timeout=240.0):
-        end = self.get_clock().now().nanoseconds + int(timeout * 1e9)
-        while rclpy.ok() and self.get_clock().now().nanoseconds < end:
+    def goto(self, gx, gy, timeout=300.0):
+        end = time.monotonic() + timeout  # giây thật tối đa cho mỗi điểm
+        while rclpy.ok() and time.monotonic() < end:
             rclpy.spin_once(self, timeout_sec=0.05)
             p = self.pose()
             if p is None:
@@ -83,6 +86,7 @@ class Explorer(Node):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--ready-timeout", type=float, default=120.0, help="giây thật chờ SLAM sẵn sàng")
     ap.add_argument("--out", required=True, help="tiền tố file map, ví dụ maps/room")
     args = ap.parse_args()
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
@@ -90,7 +94,7 @@ def main():
     rclpy.init()
     node = Explorer()
     try:
-        if not node.wait_ready():
+        if not node.wait_ready(args.ready_timeout):
             print("LỖI: SLAM chưa sẵn sàng (không có /map hoặc TF map->base_footprint)", file=sys.stderr)
             return 1
         for i, (gx, gy) in enumerate(WAYPOINTS):

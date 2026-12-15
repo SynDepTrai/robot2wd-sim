@@ -1,11 +1,12 @@
-# Nguồn thông số duy nhất của robot. Xacro, Nav2, EKF và các node đều đọc từ đây.
+# Thông số robot: URDF (xacro) và script khám phá map đọc trực tiếp từ đây. nav2_params.yaml ghi tay lại tốc độ và
+# footprint; test_params_consistency.py kiểm tra hai bên khớp nhau.
 # Mọi giá trị ghi rõ nguồn; giả định ghi "ASSUMPTION" để đo lại trên robot thật.
 robot2wd:
   wheel_diameter: 0.065   # m. Người dùng xác nhận 6,5 cm (BOM dòng 29)
   wheel_width: 0.03       # m. Người dùng đo (bánh dày 3 cm)
   track: 0.23             # m, tâm-tâm. = 0,26 (mép ngoài - mép ngoài, người dùng đo) - wheel_width
   max_linear: 0.14        # m/s. 50 rpm x pi x 0,065 = 0,17 lý thuyết, trừ sụt áp L298N
-  max_angular: 1.0        # m/rad/s
+  max_angular: 1.0        # rad/s
   chassis_x: 0.25         # m. Mica 20x25 cm (BOM dòng 31)
   chassis_y: 0.20         # m
   chassis_z: 0.09         # m. Khung 2 tầng, cách nhau 50 mm

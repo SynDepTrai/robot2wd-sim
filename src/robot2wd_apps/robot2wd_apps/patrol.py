@@ -5,12 +5,10 @@ Mỗi điểm in một dòng:  PATROL_RESULT name=<tên> loop=<n> ok=<True|False
 """
 import math
 import sys
-import time
 from dataclasses import dataclass
 
 from geometry_msgs.msg import PoseStamped
-from nav2_simple_commander.robot_navigator import TaskResult
-
+from robot2wd_apps.navigate import goto
 from robot2wd_apps.waypoints import Waypoint, WaypointError, load_waypoints
 
 
@@ -37,43 +35,51 @@ def run_patrol(nav, waypoints, loops=1, poll_s=0.5, timeout_s=150.0, log=print) 
     results = []
     for loop in range(1, loops + 1):
         for wp in waypoints:
-            nav.goToPose(_to_pose(wp))
-            deadline = time.monotonic() + timeout_s
-            timed_out = False
-            while not nav.isTaskComplete():
-                if time.monotonic() > deadline:
-                    nav.cancelTask()
-                    timed_out = True
-                    break
-                time.sleep(poll_s)
-            ok = (not timed_out) and nav.getResult() == TaskResult.SUCCEEDED
+            ok = goto(nav, _to_pose(wp), timeout_s, poll_s)
             results.append(PatrolResult(wp.name, loop, ok))
             log(f"PATROL_RESULT name={wp.name} loop={loop} ok={ok}")
     return results
+
+
+def _positive_int(name, value) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value) or value < 1:
+        raise ValueError(f"{name} phải là số nguyên >= 1, nhận {value!r}")
+    return int(value)
+
+
+def _positive_float(name, value) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
+        raise ValueError(f"{name} phải là số > 0, nhận {value!r}")
+    return float(value)
 
 
 def main(argv=None) -> int:
     import rclpy
     from nav2_simple_commander.robot_navigator import BasicNavigator
 
+    from rcl_interfaces.msg import ParameterDescriptor
+
     rclpy.init(args=argv)
     nav = BasicNavigator()
     try:
+        # dynamic_typing: cho phép -p goal_timeout:=150 (số nguyên) và -p loops:=2.0 mà không sập
+        free = ParameterDescriptor(dynamic_typing=True)
         nav.declare_parameter("waypoints", "")
-        nav.declare_parameter("loops", 1)
-        nav.declare_parameter("goal_timeout", 150.0)
+        nav.declare_parameter("loops", 1, free)
+        nav.declare_parameter("goal_timeout", 150.0, free)
         path = nav.get_parameter("waypoints").value
         if not path:
             print("LỖI: thiếu tham số -p waypoints:=<file.yaml>", file=sys.stderr)
             return 2
         try:
             wps = load_waypoints(path)
-        except WaypointError as e:
+            loops = _positive_int("loops", nav.get_parameter("loops").value)
+            goal_timeout = _positive_float("goal_timeout", nav.get_parameter("goal_timeout").value)
+        except (WaypointError, ValueError) as e:
             print(f"LỖI: {e}", file=sys.stderr)
             return 2
         nav.waitUntilNav2Active()
-        results = run_patrol(nav, wps, loops=nav.get_parameter("loops").value,
-                             timeout_s=nav.get_parameter("goal_timeout").value)
+        results = run_patrol(nav, wps, loops=loops, timeout_s=goal_timeout)
         done = sum(r.succeeded for r in results)
         print(f"PATROL_SUMMARY ok={done} failed={len(results) - done}")
         return 0

@@ -11,11 +11,12 @@ import time
 import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseStamped
-from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
+from nav2_simple_commander.robot_navigator import BasicNavigator
 from rclpy.parameter import Parameter
 
-from robot2wd_apps.eval_common import EvalNode, write_csv
+from robot2wd_apps.eval_common import EvalNode, time_limit, write_csv
 from robot2wd_apps.metrics import position_error, success_rate
+from robot2wd_apps.navigate import goto
 
 BOXES = [(1.5, 1.0), (-1.2, -1.0), (0.8, -1.8)]  # tâm hộp 0,4 x 0,4 m trong room.sdf
 
@@ -45,6 +46,7 @@ def main(argv=None) -> int:
     ap.add_argument("--n", type=int, default=5)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--timeout", type=float, default=150.0, help="giây mỗi đích")
+    ap.add_argument("--ready-timeout", type=float, default=60.0, help="giây thật chờ sim và Nav2 sẵn sàng")
     ap.add_argument("--out", default="results/nav.csv")
     args = ap.parse_args(argv)
     if args.n < 1:
@@ -57,26 +59,19 @@ def main(argv=None) -> int:
     nav.set_parameters([Parameter("use_sim_time", Parameter.Type.BOOL, True)])
     rows, results, est, truth = [], [], [], []
     try:
-        for _ in range(100):
+        end = time.monotonic() + args.ready_timeout
+        while tracker.truth is None and time.monotonic() < end:
             tracker.spin(0.1)
-            if tracker.truth:
-                break
         if tracker.truth is None:
             print("LỖI: không có /ground_truth/pose", file=sys.stderr)
             return 1
         tx, ty, tyaw = tracker.truth
         nav.setInitialPose(_pose(tx, ty, tyaw))
-        nav.waitUntilNav2Active()
+        with time_limit(args.ready_timeout + 120, "Nav2 chưa active (nav.launch.py đã chạy chưa?)"):
+            nav.waitUntilNav2Active()
         for i, (gx, gy) in enumerate(sample_goals(args.n, args.seed, (tx, ty)), 1):
             t0 = time.monotonic()
-            nav.goToPose(_pose(gx, gy))
-            while not nav.isTaskComplete():
-                tracker.spin(0.1)
-                if time.monotonic() - t0 > args.timeout:
-                    nav.cancelTask()
-                    break
-                time.sleep(0.2)
-            ok = nav.getResult() == TaskResult.SUCCEEDED
+            ok = goto(nav, _pose(gx, gy), args.timeout, poll_s=0.2, on_poll=lambda: tracker.spin(0.1))
             tracker.wait_sim_seconds(0.5)
             fx, fy, _ = tracker.truth
             err = math.hypot(fx - gx, fy - gy)
@@ -93,6 +88,9 @@ def main(argv=None) -> int:
             e = position_error(np.array(truth), np.array(est))
             print(f"NAV_SUMMARY position_error mean={e['mean']:.3f} rms={e['rms']:.3f} max={e['max']:.3f} m")
         return 0
+    except TimeoutError as e:
+        print(f"LỖI: {e}", file=sys.stderr)
+        return 1
     finally:
         nav.destroy_node()
         tracker.destroy_node()

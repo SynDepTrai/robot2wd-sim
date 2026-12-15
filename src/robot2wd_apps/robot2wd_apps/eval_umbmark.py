@@ -17,6 +17,7 @@ def main(argv=None) -> int:
     ap.add_argument("--side", type=float, default=1.5, help="cạnh hình vuông (m)")
     ap.add_argument("--runs", type=int, default=1, help="số lần mỗi chiều")
     ap.add_argument("--start", default="-0.5,0.2", help="điểm xuất phát x,y (tránh hộp trong room.sdf)")
+    ap.add_argument("--ready-timeout", type=float, default=60.0, help="giây thật chờ sim/EKF sẵn sàng")
     ap.add_argument("--out", default="results/umbmark.csv")
     args = ap.parse_args(argv)
     sx, sy = (float(v) for v in args.start.split(","))
@@ -25,7 +26,7 @@ def main(argv=None) -> int:
     node = EvalNode("eval_umbmark")
     rows = []
     try:
-        if not node.wait_ready():
+        if not node.wait_ready(timeout=args.ready_timeout):
             print("LỖI: không có /ground_truth/pose hoặc /odom (sim + EKF đã chạy chưa?)", file=sys.stderr)
             return 1
         for direction, ccw in (("ccw", True), ("cw", False)):
@@ -42,6 +43,9 @@ def main(argv=None) -> int:
         write_csv(args.out, ["direction", "run", "position_error_m", "heading_error_rad"], rows)
         print(f"Đã ghi {args.out}")
         return 0
+    except TimeoutError as e:
+        print(f"LỖI: {e}", file=sys.stderr)
+        return 1
     finally:
         node.cmd(0.0, 0.0)
         node.destroy_node()

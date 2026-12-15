@@ -39,3 +39,31 @@ def test_covariance_is_positive_and_grows_with_noise_settings():
     large = NoisyOdometry(0.05, 0.05, 0.0).twist_covariance(0.1, 0.0)
     assert small["vx"] > 0 and small["wz"] > 0
     assert large["vx"] > small["vx"] and large["wz"] > small["wz"]
+
+
+def test_published_twist_carries_the_noise_and_bias():
+    """C1 (review): EKF fuses only the twist, so the noise/bias must be in the published twist, not only the pose."""
+    from nav_msgs.msg import Odometry
+    from robot2wd_bringup.odom_noise import noisy_message
+
+    src = Odometry()
+    src.header.stamp.sec = 5
+    src.child_frame_id = "base_footprint"
+    src.twist.twist.linear.x = 0.1
+    src.twist.twist.angular.z = 0.0
+    odo = NoisyOdometry(lin_noise=0.0, ang_noise=0.0, ang_bias=0.1, rng=random.Random(0))
+    out = noisy_message(odo, src, dt=0.1)
+    assert math.isclose(out.twist.twist.angular.z, 0.1, abs_tol=1e-12)   # bias đã vào twist
+    assert math.isclose(out.twist.twist.linear.x, 0.1, abs_tol=1e-12)
+    assert out.twist.covariance[35] > 0 and out.twist.covariance[0] > 0
+
+
+def test_published_twist_is_noisy_when_noise_enabled():
+    from nav_msgs.msg import Odometry
+    from robot2wd_bringup.odom_noise import noisy_message
+
+    src = Odometry()
+    src.twist.twist.linear.x = 0.1
+    odo = NoisyOdometry(lin_noise=0.05, ang_noise=0.0, ang_bias=0.0, rng=random.Random(2))
+    vals = {round(noisy_message(odo, src, dt=0.1).twist.twist.linear.x, 6) for _ in range(20)}
+    assert len(vals) > 10 and all(abs(v - 0.1) < 0.03 for v in vals)

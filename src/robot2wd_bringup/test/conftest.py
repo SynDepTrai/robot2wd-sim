@@ -112,7 +112,7 @@ def make_pose(x, y, yaw):
 
 @pytest.fixture(scope="module")
 def navigator(sim):
-    nav = subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "nav.launch.py", f"map:={MAP}"],
+    nav = subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "nav.launch.py", f"map:={MAP}", "set_initial_pose:=true"],
                            stdout=open("/tmp/robot2wd_nav_test.log", "w"), stderr=subprocess.STDOUT,
                            start_new_session=True)
     n = BasicNavigator()

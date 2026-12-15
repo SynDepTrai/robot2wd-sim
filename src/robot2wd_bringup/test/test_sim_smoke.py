@@ -99,3 +99,44 @@ def test_ground_truth_pose_tracks_real_motion(probe):
     probe.spin_until(lambda: False, 1.0)
     x1, y1 = truth[-1].pose.position.x, truth[-1].pose.position.y
     assert abs(math.hypot(x1 - x0, y1 - y0) - 0.5) < 0.06
+
+
+def _drive_measure_truth(probe, linear, angular, sim_seconds):
+    from geometry_msgs.msg import PoseStamped
+    probe.watch("/ground_truth/pose", PoseStamped)
+    probe.watch("/odom/unfiltered", Odometry)
+    truth = probe.msgs["/ground_truth/pose"]
+    odom = probe.msgs["/odom/unfiltered"]
+    assert probe.spin_until(lambda: len(truth) > 0 and len(odom) > 0, 60)
+    pub = probe.create_publisher(Twist, "/cmd_vel", 10)
+    cmd = Twist()
+    cmd.linear.x, cmd.angular.z = linear, angular
+    t_start, p_start = _stamp(odom[-1]), truth[-1]
+    snapshot = None
+    while _stamp(odom[-1]) - t_start < sim_seconds:
+        pub.publish(cmd)
+        probe.spin_until(lambda: False, 0.05)
+        snapshot = (_stamp(odom[-1]), truth[-1])
+    pub.publish(Twist())
+    t_end, p_end = snapshot
+    yaw = lambda m: math.atan2(2 * m.pose.orientation.w * m.pose.orientation.z, 1 - 2 * m.pose.orientation.z ** 2)
+    dt = t_end - t_start
+    dist = math.hypot(p_end.pose.position.x - p_start.pose.position.x, p_end.pose.position.y - p_start.pose.position.y)
+    dyaw = math.atan2(math.sin(yaw(p_end) - yaw(p_start)), math.cos(yaw(p_end) - yaw(p_start)))
+    return dist / dt, abs(dyaw) / dt
+
+
+def test_angular_velocity_is_clamped_in_ground_truth(probe):
+    """Review Focus #5: lệnh quay 3 rad/s không được làm robot THẬT quay nhanh hơn 1,0 rad/s."""
+    _, rate = _drive_measure_truth(probe, 0.0, 3.0, 1.0)
+    assert 0.5 < rate <= 1.1, rate
+
+
+def test_reverse_speed_is_clamped_in_ground_truth(probe):
+    speed, _ = _drive_measure_truth(probe, -1.0, 0.0, 2.0)
+    assert 0.08 < speed <= 0.15, speed
+
+
+def test_forward_speed_is_clamped_in_ground_truth(probe):
+    speed, _ = _drive_measure_truth(probe, 1.0, 0.0, 2.0)
+    assert 0.08 < speed <= 0.15, speed

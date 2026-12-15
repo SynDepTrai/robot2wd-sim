@@ -23,9 +23,10 @@ def true_pose():
     out = subprocess.run(["gz", "topic", "-e", "-n", "1", "-t", "/world/room/pose/info"],
                          capture_output=True, text=True, timeout=30).stdout
     block = out.split('name: "robot2wd"')[1]
-    x = float(re.search(r"x:\s*([-\d.e+]+)", block).group(1))
-    y = float(re.search(r"y:\s*([-\d.e+]+)", block).group(1))
-    return x, y
+    num = lambda key: float(re.search(rf"\b{key}:\s*([-\d.e+]+)", block).group(1))
+    qz = float(re.search(r"orientation \{.*?z:\s*([-\d.e+]+)", block, re.S).group(1)) if "orientation" in block else 0.0
+    qw = float(re.search(r"orientation \{.*?w:\s*([-\d.e+]+)", block, re.S).group(1)) if "orientation" in block else 1.0
+    return num("x"), num("y"), math.atan2(2 * qw * qz, 1 - 2 * qz * qz)
 
 
 def _pose(x, y, yaw):
@@ -48,9 +49,11 @@ def _run_goal(nav, goal, timeout=150):
 @pytest.mark.parametrize("goal", GOALS)
 def test_reach_goal(navigator, goal):
     assert _run_goal(navigator, goal) == TaskResult.SUCCEEDED
-    tx, ty = true_pose()
+    tx, ty, tyaw = true_pose()
     err = math.hypot(tx - goal[0], ty - goal[1])
-    assert err <= 0.25, f"sai số vị trí thật {err:.2f} m (AMCL cho phép lệch nhỏ)"
+    yaw_err = abs(math.atan2(math.sin(tyaw - goal[2]), math.cos(tyaw - goal[2])))
+    assert err <= 0.15, f"sai số vị trí thật {err:.2f} m (kế hoạch: <= 0,15 m)"
+    assert yaw_err <= math.radians(15), f"sai số hướng thật {math.degrees(yaw_err):.1f}° (kế hoạch: <= 15°)"
 
 
 def test_unreachable_goal_fails_cleanly(navigator):

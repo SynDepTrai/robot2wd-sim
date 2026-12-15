@@ -20,7 +20,7 @@ case "$WHAT" in
            launch robot2wd_bringup ekf.launch.py; sleep 15
            ros2 run robot2wd_apps eval_umbmark "$@" ;;
   nav)     launch robot2wd_bringup sim.launch.py headless:=true
-           launch robot2wd_bringup nav.launch.py map:="$MAP"; sleep 20
+           launch robot2wd_bringup nav.launch.py map:="$MAP" set_initial_pose:=true; sleep 20
            ros2 run robot2wd_apps eval_nav "$@" ;;
   ekf)     launch robot2wd_bringup sim.launch.py headless:=true odom_ang_bias:=0.02
            launch robot2wd_bringup ekf_compare.launch.py; sleep 15

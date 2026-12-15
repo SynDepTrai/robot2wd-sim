@@ -73,3 +73,39 @@ def test_cli_reports_bad_waypoint_file_with_exit_code_2(tmp_path):
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 2
     assert "trống" in r.stderr
+
+
+def test_rejected_goal_is_reported_as_failure_not_stale_success():
+    class RejectingNav(FakeNavigator):
+        def goToPose(self, pose):
+            super().goToPose(pose)
+            return pose.pose.position.x != 2.0   # đích b bị bt_navigator từ chối
+
+    res = run_patrol(RejectingNav(), WPS, loops=1, poll_s=0.0)
+    assert [(r.name, r.succeeded) for r in res] == [("a", True), ("b", False), ("c", True)]
+
+
+def _cli(tmp_path, content, *params):
+    import subprocess
+    wp = tmp_path / "wp.yaml"
+    wp.write_text(content, encoding="utf-8")
+    args = ["ros2", "run", "robot2wd_apps", "patrol", "--ros-args", "-p", f"waypoints:={wp}"]
+    for p in params:
+        args += ["-p", p]
+    return subprocess.run(args, capture_output=True, text=True, timeout=30)
+
+
+def test_cli_accepts_integer_goal_timeout_as_documented_in_readme(tmp_path):
+    """I2 (review): -p goal_timeout:=150 (số nguyên) không được làm sập patrol bằng InvalidParameterTypeException."""
+    r = _cli(tmp_path, "waypoints: []\n", "goal_timeout:=150")
+    assert r.returncode == 2 and "trống" in r.stderr, r.stderr[-400:]
+
+
+def test_cli_rejects_non_positive_loops_before_waiting_for_nav2(tmp_path):
+    r = _cli(tmp_path, "waypoints:\n  - {name: a, x: 1, y: 1}\n", "loops:=0")
+    assert r.returncode == 2 and "loops" in r.stderr, r.stderr[-400:]
+
+
+def test_cli_rejects_non_positive_goal_timeout(tmp_path):
+    r = _cli(tmp_path, "waypoints:\n  - {name: a, x: 1, y: 1}\n", "goal_timeout:=0")
+    assert r.returncode == 2 and "goal_timeout" in r.stderr, r.stderr[-400:]

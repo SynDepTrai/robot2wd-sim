@@ -11,7 +11,7 @@ add-apt-repository -y universe >/dev/null
 
 install -d /etc/apt/keyrings
 curl -fsSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key -o /etc/apt/keyrings/ros-archive-keyring.gpg
-echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ros-archive-keyring.gpg] ${ROS_APT_BASE} noble main" \
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/ros-archive-keyring.gpg] ${ROS_APT_BASE} noble main" \
   > /etc/apt/sources.list.d/ros2.list
 apt-get update -qq
 
