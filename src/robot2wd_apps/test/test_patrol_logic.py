@@ -62,3 +62,14 @@ def test_empty_waypoint_list_raises():
 def test_non_positive_loops_raises():
     with pytest.raises(ValueError, match="loops"):
         run_patrol(FakeNavigator(), WPS, loops=0, poll_s=0.0)
+
+
+def test_cli_reports_bad_waypoint_file_with_exit_code_2(tmp_path):
+    """Không cần Nav2: file waypoint hỏng phải báo lỗi rõ và thoát mã 2."""
+    import subprocess
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("waypoints: []\n", encoding="utf-8")
+    r = subprocess.run(["ros2", "run", "robot2wd_apps", "patrol", "--ros-args", "-p", f"waypoints:={bad}"],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2
+    assert "trống" in r.stderr

@@ -1,0 +1,8 @@
+# Waypoint mẫu cho phòng mô phỏng 6x6 m (hộp tại A(1.5,1.0) B(-1.2,-1.0) C(0.8,-1.8)).
+# Toạ độ trong khung "map"; yaw tính bằng rad.
+waypoints:
+  - {name: kho,    x: 2.0,  y: 2.2,  yaw: 0.0}
+  - {name: cua,    x: -2.0, y: 2.0,  yaw: 3.14159}
+  - {name: goc,    x: -2.2, y: -2.2, yaw: -1.5708}
+  - {name: bep,    x: 2.2,  y: -1.0, yaw: 0.0}
+  - {name: dock,   x: 0.0,  y: 0.0,  yaw: 0.0}
