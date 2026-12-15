@@ -1,0 +1,128 @@
+# Robot 2WD tự hành (Pi 4 + Pico + RPLIDAR A1M8) — mô phỏng và code
+
+Workspace ROS 2 Jazzy cho robot 2 bánh vi sai: SLAM, AMCL, Nav2, tuần tra waypoint và các script đánh giá.
+Mô phỏng chạy bằng Gazebo Harmonic (headless được, không cần GPU). Cùng các launch/config đó chuyển sang robot thật
+bằng `real.launch.py`.
+
+```
+src/
+  robot2wd_description/   thông số robot (robot_params.yaml, nguồn duy nhất) + URDF xacro
+  robot2wd_bringup/       world, bridge, launch (sim / slam / nav / real), config EKF, slam_toolbox, Nav2, map
+  robot2wd_apps/          patrol (waypoint), metrics, eval_umbmark / eval_nav / eval_ekf_compare
+scripts/                  cài môi trường, tạo map, chạy thí nghiệm
+docs/superpowers/         thiết kế (specs/) và kế hoạch thực hiện (plans/)
+```
+
+## 1. Cài môi trường
+
+Ubuntu 24.04 (laptop hoặc Pi 4). Trên máy chuẩn:
+
+```bash
+sudo bash scripts/setup_sim_env.sh
+```
+
+Script mặc định dùng mirror OSUOSL cho kho ROS (`ROS_APT_BASE`), vì `packages.ros.org` trả sai chứng chỉ TLS trong sandbox.
+Trên máy thường có thể đặt `ROS_APT_BASE=http://packages.ros.org/ros2/ubuntu`.
+
+**Chỉ trong sandbox cloud** `/usr/bin/python3` trỏ về 3.13 nên cần chạy thêm
+`sudo bash scripts/sandbox_use_python312.sh`. Trên Ubuntu 24.04 chuẩn mặc định đã là 3.12.
+
+## 2. Build và chạy mô phỏng
+
+```bash
+source scripts/env.sh          # nạp ROS, đặt ROS_DOMAIN_ID=42
+colcon build --symlink-install
+source install/setup.bash
+
+# Terminal 1: Gazebo + cầu nối (thêm headless:=false nếu có màn hình)
+ros2 launch robot2wd_bringup sim.launch.py
+
+# Terminal 2a: xây map mới (EKF + slam_toolbox), lái bằng teleop rồi lưu map
+ros2 launch robot2wd_bringup slam.launch.py
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+
+# hoặc tự động: chạy một vòng và lưu src/robot2wd_bringup/maps/room.*
+bash scripts/make_room_map.sh
+
+# Terminal 2b: điều hướng trên map có sẵn (đặt pose ban đầu bằng "2D Pose Estimate" trong RViz)
+ros2 launch robot2wd_bringup nav.launch.py map:=$(ros2 pkg prefix robot2wd_bringup)/share/robot2wd_bringup/maps/room.yaml
+
+# Terminal 3: tuần tra các waypoint có tên (file mẫu: src/robot2wd_apps/config/waypoints.yaml)
+ros2 run robot2wd_apps patrol --ros-args -p waypoints:=src/robot2wd_apps/config/waypoints.yaml -p loops:=2 -p use_sim_time:=true
+```
+
+`patrol` in mỗi điểm một dòng `PATROL_RESULT name=... loop=... ok=True|False`, bỏ qua điểm thất bại hoặc quá hạn
+(`-p goal_timeout:=150`) và đi tiếp. Mã thoát 2 chỉ khi file waypoint sai.
+
+## 3. Đánh giá (hướng C)
+
+Mỗi thí nghiệm có script bọc sẵn: dựng sim, chạy, dọn dẹp tiến trình, ghi CSV vào `results/`.
+
+```bash
+bash scripts/run_eval.sh umbmark --side 1.5 --runs 3     # sai số hình vuông hở, cả hai chiều
+bash scripts/run_eval.sh nav --n 20 --seed 1             # tỉ lệ thành công Nav2 + sai số vị trí thật
+bash scripts/run_eval.sh ekf                             # EKF có IMU và không IMU, cùng một lần chạy
+```
+
+Vị trí thật lấy từ Gazebo (`/ground_truth/pose`), chỉ có trong mô phỏng. Nhiễu odometry của sim
+(`odom_noise`: 2% vận tốc dài, 3% vận tốc góc, thêm `odom_ang_bias` rad/s) được thêm vào vì odom gốc của Gazebo hoàn hảo.
+
+Kết quả mẫu (1 lần chạy mỗi loại, chỉ để kiểm tra pipeline, chưa đủ để kết luận thống kê):
+
+| Thí nghiệm | Cấu hình | Kết quả |
+|---|---|---|
+| UMBmark, cạnh 1,5 m | `odom_ang_bias` 0,01 rad/s | sai số điểm cuối 0,21 m, lệch hướng ±0,20 rad (đổi dấu theo chiều) |
+| EKF có/không IMU | `odom_ang_bias` 0,02 rad/s | sai số hướng 0,21 rad (có IMU) so với 0,94 rad (không IMU); vị trí 0,18 m so với 0,86 m |
+| Nav2, 3 đích ngẫu nhiên | seed 0 | 3/3 thành công, sai số vị trí thật trung bình 0,076 m |
+
+## 4. Chạy trên robot thật
+
+```bash
+ros2 launch robot2wd_bringup real.launch.py mode:=slam serial_port:=/dev/ttyACM0 lidar_port:=/dev/ttyUSB0
+ros2 launch robot2wd_bringup real.launch.py mode:=nav map:=/home/pi/maps/room.yaml
+```
+
+Cần trên Pi: `micro_ros_agent`, `sllidar_ros2` (đặt `LINOROBOT2_LASER_SENSOR=a1`; theo checklist BOM, `install.bash` nhánh
+jazzy clone `sllidar_ros2` ra ngoài `src/`, phải chuyển vào `src/sllidar_ros2` trước `colcon build`).
+Firmware Pico (linorobot2_hardware) phải phát `/odom/unfiltered` và `/imu/data`, nhận `/cmd_vel`.
+Launch thật không chứa node mô phỏng nào (không có `odom_noise`, không có cầu nối Gazebo).
+
+## 5. Giả định cần đo lại trên robot thật
+
+Tất cả nằm trong `src/robot2wd_description/config/robot_params.yaml`; sửa ở đó rồi build lại.
+
+| Thông số | Giá trị | Nguồn |
+|---|---|---|
+| Đường kính bánh | 0,065 m | người dùng xác nhận |
+| Track (tâm–tâm) | 0,23 m | 0,26 m mép–mép trừ bề rộng bánh 0,03 m, cả hai do người dùng đo |
+| Tốc độ tối đa | 0,14 m/s, 1,0 rad/s | 50 rpm × π × 0,065 = 0,17 m/s lý thuyết, trừ sụt áp L298N |
+| Khung | 0,25 × 0,20 m, cao 0,09 m | mica 20×25 cm, 2 tầng cách 50 mm |
+| Độ cao LiDAR | 0,12 m | **giả định** |
+| Trọng tâm lệch trước trục bánh | 0,04 m | **giả định**; bản đầu để trọng tâm ngay trục bánh thì sim bị ngửa ra sau khi phanh |
+| Nhiễu IMU | 0,005 rad/s, 0,05 m/s² | **giả định** (MPU6050 giá rẻ) |
+
+Trên robot thật cũng cần cân bằng như vậy: đặt pin và Pi lệch về phía bánh mắt trâu, nếu không robot sẽ ngửa khi phanh
+và LiDAR bị nghiêng.
+
+## 6. Điểm cần kiểm tra khi làm firmware
+
+- **Cấu hình L298N** trong checklist BOM có điểm mâu thuẫn: vừa chọn `USE_GENERIC_2_IN_MOTOR_DRIVER`, vừa yêu cầu tháo jumper
+  ENA/ENB và gán 6 chân GPIO. Đọc README của `linorobot2_hardware` để chọn đúng chế độ trước khi đấu dây.
+- Encoder 5 V phải qua TXS0108E (nối OE lên VA = 3,3 V); kiểm tra thứ tự 6 dây GM25-370 trước khi cấp 12 V.
+
+## 7. Chạy test
+
+```bash
+source scripts/env.sh && source install/setup.bash
+python3 -m pytest src -q -p no:cacheprovider      # ~7 phút (có test SLAM và Nav2 chạy trong Gazebo)
+python3 -m pytest src/robot2wd_apps/test src/robot2wd_description/test -q   # nhanh, không cần sim
+```
+
+Các test tích hợp tự dựng sim. Nếu còn tiến trình Gazebo/ROS cũ đang chạy, phiên test dừng ngay (mã 2) và liệt kê chúng.
+
+## 8. Lựa chọn kỹ thuật đã ghi lại
+
+- Controller Nav2: RegulatedPurePursuit (nhẹ hơn MPPI, hợp Pi 4 và robot chậm); `planner tolerance` 0,1 m nên đích trong vật cản thất bại thay vì trượt sang ô kề.
+- Costmap dùng footprint đa giác 0,25 × 0,20 m thay vì `robot_radius`.
+- Sim dùng LiDAR 360 tia/vòng (A1M8 thật khoảng 1450) cho nhẹ; sửa `lidar_samples` nếu muốn sát thực tế.
+- Quyết định chi tiết và lý do nằm trong ledger của kế hoạch (`docs/superpowers/plans/`).

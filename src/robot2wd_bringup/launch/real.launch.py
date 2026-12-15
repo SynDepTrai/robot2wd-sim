@@ -1,0 +1,62 @@
+"""Robot thật (Pi 4): micro-ROS agent (Pico) + RPLIDAR A1M8 + robot_state_publisher + SLAM hoặc Nav2.
+
+Ví dụ:
+  ros2 launch robot2wd_bringup real.launch.py mode:=slam
+  ros2 launch robot2wd_bringup real.launch.py mode:=nav map:=/home/pi/maps/room.yaml
+
+Firmware Pico (linorobot2_hardware) phải phát /odom/unfiltered và /imu/data, nhận /cmd_vel.
+"""
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.conditions import IfCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import Command, LaunchConfiguration, PythonExpression
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+
+
+def _check_mode(context):
+    mode = LaunchConfiguration("mode").perform(context)
+    if mode not in ("slam", "nav"):
+        raise RuntimeError(f"mode phải là 'slam' hoặc 'nav', nhận '{mode}'")
+    return []
+
+
+def generate_launch_description():
+    bringup = get_package_share_directory("robot2wd_bringup")
+    desc = get_package_share_directory("robot2wd_description")
+    mode = LaunchConfiguration("mode")
+    use_sim_time = LaunchConfiguration("use_sim_time")
+    robot_description = ParameterValue(
+        Command(["xacro ", os.path.join(desc, "urdf", "robot2wd.urdf.xacro"),
+                 " params_file:=", os.path.join(desc, "config", "robot_params.yaml")]), value_type=str)
+
+    return LaunchDescription([
+        DeclareLaunchArgument("mode", default_value="slam", description="slam: xây map | nav: AMCL + Nav2"),
+        DeclareLaunchArgument("serial_port", default_value="/dev/ttyACM0", description="cổng USB của Pico"),
+        DeclareLaunchArgument("lidar_port", default_value="/dev/ttyUSB0", description="cổng USB của RPLIDAR A1M8"),
+        DeclareLaunchArgument("map", default_value="", description="file map .yaml (bắt buộc khi mode:=nav)"),
+        DeclareLaunchArgument("use_sim_time", default_value="false"),
+        OpaqueFunction(function=_check_mode),
+
+        Node(package="micro_ros_agent", executable="micro_ros_agent", name="micro_ros_agent", output="screen",
+             arguments=["serial", "--dev", LaunchConfiguration("serial_port"), "-b", "115200"]),
+        Node(package="sllidar_ros2", executable="sllidar_node", name="sllidar_node", output="screen",
+             parameters=[{"channel_type": "serial", "serial_port": LaunchConfiguration("lidar_port"),
+                          "serial_baudrate": 115200, "frame_id": "laser", "inverted": False,
+                          "angle_compensate": True, "scan_mode": "Sensitivity"}]),
+        Node(package="robot_state_publisher", executable="robot_state_publisher", output="screen",
+             parameters=[{"robot_description": robot_description, "use_sim_time": use_sim_time}]),
+
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(bringup, "launch", "slam.launch.py")),
+            launch_arguments={"use_sim_time": use_sim_time}.items(),
+            condition=IfCondition(PythonExpression(["'", mode, "' == 'slam'"]))),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(bringup, "launch", "nav.launch.py")),
+            launch_arguments={"map": LaunchConfiguration("map"), "use_sim_time": use_sim_time}.items(),
+            condition=IfCondition(PythonExpression(["'", mode, "' == 'nav'"]))),
+    ])

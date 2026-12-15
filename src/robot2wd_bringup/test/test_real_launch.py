@@ -30,3 +30,12 @@ def test_real_launch_has_no_gazebo():
     text = open(LAUNCH, encoding="utf-8").read().lower()
     for banned in ("ros_gz", "gazebo", "gz sim", "sim.launch.py", "odom_noise"):
         assert banned not in text, f"real.launch.py không được chứa '{banned}'"
+
+
+def test_real_launch_rejects_unknown_mode():
+    r = subprocess.run(["ros2", "launch", "robot2wd_bringup", "real.launch.py", "mode:=foo"],
+                       capture_output=True, text=True, timeout=60)
+    out = r.stdout + r.stderr
+    assert r.returncode != 0
+    assert "mode phải là" in out
+    assert "process started" not in out  # chưa node nào được khởi động
