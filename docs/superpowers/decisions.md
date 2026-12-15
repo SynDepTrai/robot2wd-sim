@@ -1,0 +1,88 @@
+# Quyết định đã đưa ra và việc còn lại (giai đoạn mô phỏng)
+
+Ngày: 2026-12-15 · Nhánh: `feat/robot2wd-simulation`. Gom từ ledger của kế hoạch trước khi xoá ledger.
+Mỗi mục ghi quyết định, lý do và chi phí nếu sai.
+
+## 1. Quyết định (Ruling)
+
+**Môi trường**
+1. Cài ROS qua mirror `ftp.osuosl.org/pub/ros/packages.ros.org` vì `packages.ros.org` trả chứng chỉ TLS sai tên trong sandbox
+   (người dùng đã duyệt thêm host). Trên máy thường đặt `ROS_APT_BASE` mặc định của ROS. Chi phí nếu sai: không.
+2. Chuyển alternative `/usr/bin/python3` về 3.12 bằng `scripts/sandbox_use_python312.sh`, chỉ trong sandbox (mặc định là 3.13 nên
+   `colcon`/`ros2` không nạp được `rclpy`). Pi 4 / Ubuntu 24.04 chuẩn đã là 3.12.
+
+**Mô phỏng và robot**
+3. Test đo tốc độ theo dấu thời gian odom (đồng hồ sim), không theo 5 giây thật, vì Gazebo render phần mềm có thể chậm hơn thời gian thực.
+4. Các topic của Gazebo dùng tên tuyệt đối (`/cmd_vel`, `/scan`, `/imu/data`, ...) để tránh tên theo phạm vi model.
+5. Thêm node `odom_noise` chỉ dùng trong sim, vì odom của Gazebo hoàn hảo và không có covariance, làm phần dung hợp IMU và đánh giá vô nghĩa.
+   **Bản đầu có lỗi** (nhiễu chỉ vào pose, không vào twist nên EKF không nhận được); đã sửa sau review, số liệu cũ không còn giá trị.
+6. Thêm `chassis_cg_x = 0.04 m` (trọng tâm lệch về phía bánh mắt trâu): bản đầu để trọng tâm ngay trục bánh, robot sim bị ngửa ra sau khi phanh
+   (~14°). Robot thật cũng phải cân bằng như vậy. Giá trị 0,04 là giả định.
+7. Vị trí thật (ground truth) lấy qua plugin `PosePublisher` → `/ground_truth/pose`, vì cầu nối `Pose_V → TFMessage` để trống tên frame. Chỉ có trong sim.
+
+**SLAM và Nav2**
+8. Kiểm tra độ chính xác map bằng khoảng cách ô bị chiếm tới viền hộp ≤ 0,15 m, không dùng trọng tâm (hộp chỉ thấy một phần thì trọng tâm lệch tới 0,2 m).
+9. Controller: RegulatedPurePursuit thay vì MPPI/DWB (nhẹ hơn cho Pi 4 và robot chậm). Chi phí nếu sai: đổi khối plugin trong `nav2_params.yaml`.
+10. Costmap dùng footprint đa giác thay vì `robot_radius`. Bản đầu 0,25 × 0,20 m **thiếu bánh xe**; sau review là 0,25 × 0,26 m.
+11. `planner tolerance` 0,1 m để đích nằm trong hộp thất bại thay vì trượt sang ô trống kề bên.
+12. Test đích không tới được kỳ vọng `TaskResult.FAILED` (tên của `nav2_simple_commander` cho `ABORTED`).
+13. AMCL **không** tự đặt pose ban đầu (robot thật có thể ở bất cứ đâu). Tham số launch `set_initial_pose:=true` chỉ dùng trong sim; costmap chờ TF
+    `map→odom` tối đa 300 s thay vì thoát. (Bản đầu đặt mặc định (0,0,0), bị review loại.)
+14. Kiểm tra `inf` ở tầm tối đa của LiDAR bằng test cấu hình (`inf_is_valid: true`, `obstacle_max_range ≤ 6`), không bằng test hành vi trong sim,
+    vì phòng kín có đường chéo 8,5 m < 12 m nên Gazebo không bao giờ sinh `inf`. Chi phí nếu sai: chưa thử với A1M8 thật.
+
+**Ứng dụng và đánh giá**
+15. Test tích hợp tuần tra nằm ở `robot2wd_bringup/test` (fixture sim và Nav2 ở đó), không ở `robot2wd_apps/test` như kế hoạch.
+16. `patrol` trả mã 0 kể cả khi một số điểm thất bại (ghi `PATROL_RESULT ok=False` và `PATROL_SUMMARY`), mã 2 chỉ khi cấu hình sai.
+17. UMBmark bắt đầu ở (−0,5, 0,2), cạnh 1,5 m: vừa cho cả hai chiều mà không chạm hộp; robot được đặt bằng `set_pose`.
+18. So sánh EKF có/không IMU bằng hai EKF chạy song song trong cùng một lần chạy (cùng chuỗi nhiễu), cần `odom_ang_bias` để thấy khác biệt.
+19. IMU covariance không được cầu nối Gazebo điền; **chưa điều tra**. Có thể giải thích vì sao IMU chỉ cải thiện vừa phải (0,45 so với 0,68 rad).
+    Kết luận về lợi ích của IMU là tạm thời.
+
+**Hạ tầng test**
+22. Hàm `start_nav()` trong `conftest.py` thử lại khởi động Nav2 tối đa 3 lần nếu `lifecycle_manager_localization` không active sau 60 s. Nguyên nhân gốc là
+    phản hồi dịch vụ `map_server/change_state` bị mất lúc khởi động khi CPU bận (lỗi khám phá DDS/Nav2, thấy ở 2 lần chạy). Chi phí nếu sai: test có thể che một lỗi treo
+    khởi động thật; README mô tả cách nhận biết và relaunch.
+
+**Robot thật**
+20. `real.launch.py` khởi chạy `sllidar_node` trực tiếp thay vì include `sllidar_a1_launch.py`, để `--show-args` chạy được trên máy không có `sllidar_ros2`.
+    Cần kiểm tra thông số (baud 115200, `scan_mode Sensitivity`) trên Pi.
+21. Bước cuối "colcon test" của kế hoạch thay bằng `pytest src` (chạy mọi test kể cả tích hợp sim).
+
+## 2. Kết quả review độc lập
+
+Reviewer (mô hình mạnh nhất, ngữ cảnh mới) kết luận ban đầu "No / with fixes": 1 Critical, 8 Important, 14 Minor. Critical và Important đã sửa trong một đợt
+sửa, mỗi lỗi có test thất bại trước:
+- C1 nhiễu odometry không tới EKF → `test_published_twist_*`.
+- I1 đích bị từ chối/quá hạn bị tính là thành công → `test_navigate.py`.
+- I2 `-p goal_timeout:=150` làm sập patrol → 3 test CLI.
+- I3 AMCL giả định pose → `test_nav_startup.py`, `test_params_consistency.py`.
+- I4 footprint thiếu bánh xe → `test_footprint_covers_chassis_and_wheels`.
+- I5 "nguồn thông số duy nhất" không đúng → test nhất quán + sửa tài liệu.
+- I6 script cài đặt cứng `amd64` → `test_setup_script_is_not_hard_coded_to_amd64`.
+- I7 script treo khi sim không chạy → `test_eval_cli.py`, `test_scripts.py`.
+- I8 dung sai test nới lỏng, thiếu test kẹp tốc độ góc/lùi → siết lại và thêm test (có kiểm tra đột biến).
+
+## 3. Việc nhỏ chưa làm (Minor, hoãn)
+
+- Các test trong `test_sim_smoke.py` dùng chung một sim nên robot trôi dần; test LiDAR phụ thuộc thứ tự chạy (nên reset pose bằng fixture).
+- `test_slam.py` dừng SLAM chỉ bằng `wait(30)` mà không có SIGKILL dự phòng.
+- Các mẫu `pkill` trong script dọn dẹp và test có thể giết `gz sim`/EKF không liên quan của người dùng; tên file log `/tmp/*.log` cố định va chạm khi chạy song song;
+  `smoke_gz_lidar.sh` chỉ gửi SIGTERM (mà `gz sim` bỏ qua).
+- Chưa giới hạn tốc độ từng bánh: v = 0,14 cùng w = 1,0 cho bánh ngoài 0,255 m/s, vượt khả năng động cơ thật (~0,17 m/s).
+- `ekf.launch.py`, `slam.launch.py`, `nav.launch.py` mặc định `use_sim_time:=true` (`real.launch.py` truyền `false`).
+- IMU mô phỏng không có gyro bias (lạc quan so với MPU6050 thật).
+- Còn nhiều giả định nằm cứng trong xacro thay vì `robot_params.yaml` (offset bánh mắt trâu, độ cao và tần số IMU, khối lượng bánh, góc lắp LiDAR;
+  trên A1M8 thật hướng 0° thường cần yaw = π).
+- Bộ đọc waypoint: YAML sai cú pháp, `waypoints: 5` hoặc đường dẫn là thư mục gây traceback; khoá lạ (gõ nhầm `yew`) bị bỏ qua âm thầm.
+- `patrol` chờ vô hạn nếu Nav2 không chạy và trả 0 kể cả khi mọi điểm thất bại.
+- `nav2_params.yaml` còn sót: `v_linear_max: 0.15` của docking, `behavior_server` dùng `base_link`, khối `route_server`/`loopback_simulator`;
+  `ekf.yaml` chưa ràng buộc vy = 0.
+- `LIBGL_ALWAYS_SOFTWARE=1` ép ở mọi nơi; `env.sh` luôn đặt `/usr/bin` lên đầu PATH; sim không có `/scan` thì không báo lỗi rõ.
+- `odom_noise` cộng `ang_bias` cả khi robot đứng yên; `seed=0` nghĩa là không tái lập được.
+- `test_missing_map_errors` chỉ kiểm tra chữ "map" xuất hiện đâu đó trong thông báo.
+
+## 4. Chưa kiểm chứng (cần phần cứng)
+
+Firmware Pico và cấu hình L298N (checklist BOM có điểm mâu thuẫn giữa `USE_GENERIC_2_IN_MOTOR_DRIVER` và việc tháo jumper ENA/ENB),
+thông số `sllidar_ros2` cho A1M8, baud micro-ROS, topic `/imu/data` của firmware, hướng 0° của LiDAR, các giả định trong bảng README mục 5.

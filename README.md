@@ -130,9 +130,19 @@ python3 -m pytest src/robot2wd_apps/test src/robot2wd_description/test -q   # nh
 
 Các test tích hợp tự dựng sim. Nếu còn tiến trình Gazebo/ROS cũ đang chạy, phiên test dừng ngay (mã 2) và liệt kê chúng.
 
-## 8. Lựa chọn kỹ thuật đã ghi lại
+## 8. Xử lý sự cố
+
+- **Nav2 không lên, AMCL không bao giờ active**: trong log có dòng `map_server: failed to send response to /map_server/change_state (timeout)`
+  và `lifecycle_manager_localization` không bao giờ báo "Managed nodes are active". Đây là phản hồi dịch vụ lifecycle bị mất lúc khởi động
+  (thấy khi CPU bận, lỗi khám phá DDS/Nav2). Dừng `nav.launch.py` và chạy lại; test tự động thử lại tối đa 3 lần.
+- **Nav2 chờ mãi, log lặp "AMCL cannot publish a pose or update the transform"**: chưa đặt pose ban đầu. Đặt bằng RViz hoặc
+  `ros2 topic pub --once /initialpose geometry_msgs/msg/PoseWithCovarianceStamped ...`; Nav2 chờ tối đa 300 s.
+- **Script `eval_*` / `make_room_map.sh` kết thúc ngay với "LỖI"**: sim, EKF hoặc Nav2 chưa chạy (hoặc khác `ROS_DOMAIN_ID`). Chúng hết thời gian chờ theo đồng hồ thật.
+- **Phiên test dừng ngay (mã 2)**: còn tiến trình ROS/Gazebo cũ, dừng chúng theo danh sách được in ra.
+
+## 9. Lựa chọn kỹ thuật đã ghi lại
 
 - Controller Nav2: RegulatedPurePursuit (nhẹ hơn MPPI, hợp Pi 4 và robot chậm); `planner tolerance` 0,1 m nên đích trong vật cản thất bại thay vì trượt sang ô kề.
 - Costmap dùng footprint đa giác 0,25 × 0,20 m thay vì `robot_radius`.
 - Sim dùng LiDAR 360 tia/vòng (A1M8 thật khoảng 1450) cho nhẹ; sửa `lidar_samples` nếu muốn sát thực tế.
-- Quyết định chi tiết và lý do nằm trong ledger của kế hoạch (`docs/superpowers/plans/`).
+- Quyết định chi tiết, lý do, việc chưa làm và những gì cần kiểm chứng trên phần cứng nằm trong `docs/superpowers/decisions.md`.
