@@ -47,7 +47,7 @@ def sim():
         proc.wait(timeout=20)
     except subprocess.TimeoutExpired:
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-    subprocess.run(["pkill", "-f", "gz sim"], check=False)
+    subprocess.run(["pkill", "-KILL", "-f", "gz sim -"], check=False)  # gz sim bỏ qua SIGTERM
 
 
 @pytest.fixture()
