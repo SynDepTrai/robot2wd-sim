@@ -89,6 +89,35 @@ def probe(sim):
 MAP = os.path.join(get_package_share_directory("robot2wd_bringup"), "maps", "room.yaml")
 
 
+def stop_nav(proc):
+    os.killpg(os.getpgid(proc.pid), signal.SIGINT)
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    subprocess.run(["pkill", "-KILL", "-f", "robot_localization/ekf_node"], check=False)
+
+
+def start_nav(*extra, log, attempts=3, ready_timeout=60):
+    """Khởi động nav.launch.py và chờ lifecycle_manager_localization báo active; không được thì dừng rồi thử lại.
+
+    Khi CPU bận, phản hồi dịch vụ lifecycle (`map_server/change_state`) đôi khi bị mất lúc khởi động (cảnh báo
+    "failed to send response ... timeout"); lifecycle manager khi đó chờ mãi và AMCL không bao giờ lên. Đây là lỗi
+    khám phá DDS/Nav2, không phải logic của dự án, nên test thử lại thay vì thất bại ngẫu nhiên.
+    """
+    for attempt in range(1, attempts + 1):
+        proc = subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "nav.launch.py", f"map:={MAP}", *extra],
+                                stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True)
+        end = time.time() + ready_timeout
+        while time.time() < end:
+            text = open(log, encoding="utf-8", errors="replace").read()
+            if any("lifecycle_manager_localization" in l and "Managed nodes are active" in l for l in text.splitlines()):
+                return proc
+            time.sleep(1)
+        stop_nav(proc)
+    pytest.fail(f"Nav2 không bring-up được sau {attempts} lần thử (xem {log})")
+
+
 def wait_nav2_active(nav, limit_s=240):
     """waitUntilNav2Active không có timeout: bọc bằng SIGALRM để lỗi bring-up báo ra thay vì treo cả phiên test."""
     def _expired(*_):
@@ -112,19 +141,13 @@ def make_pose(x, y, yaw):
 
 @pytest.fixture(scope="module")
 def navigator(sim):
-    nav = subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "nav.launch.py", f"map:={MAP}", "set_initial_pose:=true"],
-                           stdout=open("/tmp/robot2wd_nav_test.log", "w"), stderr=subprocess.STDOUT,
-                           start_new_session=True)
+    nav = start_nav("set_initial_pose:=true", log="/tmp/robot2wd_nav_test.log")
     n = BasicNavigator()
     n.set_parameters([Parameter("use_sim_time", Parameter.Type.BOOL, True)])
     n.setInitialPose(make_pose(0.0, 0.0, 0.0))
     wait_nav2_active(n)
     yield n
     n.destroy_node()
-    os.killpg(os.getpgid(nav.pid), signal.SIGINT)
-    try:
-        nav.wait(timeout=30)
-    except subprocess.TimeoutExpired:
-        os.killpg(os.getpgid(nav.pid), signal.SIGKILL)
+    stop_nav(nav)
 
 

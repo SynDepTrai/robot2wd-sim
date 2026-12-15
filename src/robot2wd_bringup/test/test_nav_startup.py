@@ -14,21 +14,15 @@ from rclpy.parameter import Parameter
 from rclpy.time import Time
 from tf2_ros import Buffer, TransformListener
 
-from conftest import MAP
+from conftest import MAP, start_nav, stop_nav
 
 
 def _launch_nav(*extra, log="/tmp/robot2wd_nav_startup.log"):
-    return subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "nav.launch.py", f"map:={MAP}", *extra],
-                            stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True)
+    return start_nav(*extra, log=log)
 
 
 def _stop(nav):
-    os.killpg(os.getpgid(nav.pid), signal.SIGINT)
-    try:
-        nav.wait(timeout=30)
-    except subprocess.TimeoutExpired:
-        os.killpg(os.getpgid(nav.pid), signal.SIGKILL)
-    subprocess.run(["pkill", "-KILL", "-f", "robot_localization/ekf_node"], check=False)
+    stop_nav(nav)
 
 
 def _tf_probe():
