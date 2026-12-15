@@ -10,6 +10,7 @@ PIDS=()
 cleanup() {
   for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -TERM -- "-$p" 2>/dev/null || true; done
   sleep 3
+  for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -KILL -- "-$p" 2>/dev/null || true; done  # node không thoát khi SIGTERM
   pkill -KILL -f "^gz sim " 2>/dev/null || true  # gz sim bỏ qua SIGTERM
 }
 trap cleanup EXIT

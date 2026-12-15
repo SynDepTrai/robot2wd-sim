@@ -40,6 +40,10 @@ class Probe(Node):
 
 @pytest.fixture(scope="module")
 def sim():
+    stale = subprocess.run(["pgrep", "-af", "lib/robot2wd_bringup/odom_noise|robot_localization/ekf_node|ros_gz_bridge/parameter_bridge|^gz sim "],
+                           capture_output=True, text=True).stdout.strip()
+    if stale:
+        pytest.exit(f"Còn tiến trình ROS/Gazebo cũ đang chạy, dừng chúng trước khi test:\n{stale}", returncode=2)
     proc = subprocess.Popen(
         ["ros2", "launch", "robot2wd_bringup", "sim.launch.py", "headless:=true"],
         stdout=open("/tmp/robot2wd_sim_test.log", "w"), stderr=subprocess.STDOUT,
