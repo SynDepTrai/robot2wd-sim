@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<!-- Phòng 6x6 m, 3 hộp vật cản 0,4x0,4 m. Tường cao 0,5 m để LiDAR (cao 0,12 m) luôn thấy. -->
+<sdf version="1.9">
+  <world name="room">
+    <physics name="4ms" type="ignored"><max_step_size>0.004</max_step_size><real_time_factor>1.0</real_time_factor></physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <light type="directional" name="sun"><cast_shadows>false</cast_shadows><pose>0 0 10 0 0 0</pose><direction>-0.5 0.1 -0.9</direction></light>
+    <model name="ground"><static>true</static>
+      <link name="l">
+        <collision name="c"><geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry><material><diffuse>0.5 0.5 0.5 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_n"><static>true</static><pose>0 3.05 0.25 0 0 0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>6.2 0.1 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>6.2 0.1 0.5</size></box></geometry><material><diffuse>0.8 0.8 0.8 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_s"><static>true</static><pose>0 -3.05 0.25 0 0 0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>6.2 0.1 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>6.2 0.1 0.5</size></box></geometry><material><diffuse>0.8 0.8 0.8 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_e"><static>true</static><pose>3.05 0 0.25 0 0 0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>0.1 6.0 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.1 6.0 0.5</size></box></geometry><material><diffuse>0.8 0.8 0.8 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_w"><static>true</static><pose>-3.05 0 0.25 0 0 0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>0.1 6.0 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.1 6.0 0.5</size></box></geometry><material><diffuse>0.8 0.8 0.8 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="box_a"><static>true</static><pose>1.5 1.0 0.25 0 0 0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>0.4 0.4 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.4 0.4 0.5</size></box></geometry><material><diffuse>0.8 0.3 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="box_b"><static>true</static><pose>-1.2 -1.0 0.25 0 0 0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>0.4 0.4 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.4 0.4 0.5</size></box></geometry><material><diffuse>0.8 0.3 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="box_c"><static>true</static><pose>0.8 -1.8 0.25 0 0 0</pose>
+      <link name="l">
+        <collision name="c"><geometry><box><size>0.4 0.4 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.4 0.4 0.5</size></box></geometry><material><diffuse>0.8 0.3 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+  </world>
+</sdf>

@@ -77,9 +77,9 @@
       <min_linear_velocity>${-P['max_linear']}</min_linear_velocity>
       <max_angular_velocity>${P['max_angular']}</max_angular_velocity>
       <min_angular_velocity>${-P['max_angular']}</min_angular_velocity>
-      <topic>cmd_vel</topic>
-      <odom_topic>odom/unfiltered</odom_topic>
-      <tf_topic>odom/unfiltered_tf</tf_topic>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom/unfiltered</odom_topic>
+      <tf_topic>/odom/unfiltered_tf</tf_topic>
       <frame_id>odom</frame_id>
       <child_frame_id>base_footprint</child_frame_id>
       <odom_publisher_frequency>30</odom_publisher_frequency>
@@ -90,7 +90,7 @@
   <gazebo reference="laser">
     <sensor name="lidar" type="gpu_lidar">
       <gz_frame_id>laser</gz_frame_id>
-      <topic>scan</topic>
+      <topic>/scan</topic>
       <update_rate>${P['lidar_hz']}</update_rate>
       <always_on>true</always_on>
       <lidar>
@@ -103,7 +103,7 @@
   <gazebo reference="imu_link">
     <sensor name="imu" type="imu">
       <gz_frame_id>imu_link</gz_frame_id>
-      <topic>imu/data</topic>
+      <topic>/imu/data</topic>
       <update_rate>50</update_rate>
       <always_on>true</always_on>
       <imu>
