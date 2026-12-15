@@ -71,3 +71,4 @@ def test_nav2_params_have_no_yaml_aliases():
     path = os.path.join(get_package_share_directory("robot2wd_bringup"), "config", "nav2_params.yaml")
     text = open(path, encoding="utf-8").read()
     assert not re.search(r"(^|\s)[&*]id\d+", text), "nav2_params.yaml chứa alias YAML"
+

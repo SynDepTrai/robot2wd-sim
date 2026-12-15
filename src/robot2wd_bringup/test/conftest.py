@@ -38,6 +38,23 @@ class Probe(Node):
         return False
 
 
+def _wait_for_clock(proc, timeout=90):
+    """Chỉ trả quyền khi sim thực sự phát /clock; sim chưa sẵn sàng thì mọi test sau sẽ thất bại khó hiểu."""
+    from rosgraph_msgs.msg import Clock
+    node = rclpy.create_node("sim_ready_probe")
+    got = []
+    node.create_subscription(Clock, "/clock", got.append, 10)
+    end = time.time() + timeout
+    while not got and time.time() < end:
+        rclpy.spin_once(node, timeout_sec=0.2)
+    node.destroy_node()
+    if not got:
+        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        subprocess.run(["pkill", "-KILL", "-f", "^gz sim "], check=False)
+        rclpy.shutdown()
+        pytest.fail(f"sim không phát /clock sau {timeout}s (xem /tmp/robot2wd_sim_test.log)")
+
+
 @pytest.fixture(scope="module")
 def sim():
     stale = subprocess.run(["pgrep", "-af", "lib/robot2wd_bringup/odom_noise|robot_localization/ekf_node|ros_gz_bridge/parameter_bridge|^gz sim "],
@@ -50,6 +67,7 @@ def sim():
         start_new_session=True,
     )
     rclpy.init()
+    _wait_for_clock(proc)
     yield proc
     rclpy.shutdown()
     os.killpg(os.getpgid(proc.pid), signal.SIGINT)
@@ -58,6 +76,7 @@ def sim():
     except subprocess.TimeoutExpired:
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
     subprocess.run(["pkill", "-KILL", "-f", "^gz sim "], check=False)  # gz sim bỏ qua SIGTERM
+    time.sleep(5)  # để thông tin khám phá của Gazebo/DDS về sim cũ hết hạn trước khi module sau dựng sim mới
 
 
 @pytest.fixture()
@@ -68,6 +87,19 @@ def probe(sim):
 
 
 MAP = os.path.join(get_package_share_directory("robot2wd_bringup"), "maps", "room.yaml")
+
+
+def wait_nav2_active(nav, limit_s=240):
+    """waitUntilNav2Active không có timeout: bọc bằng SIGALRM để lỗi bring-up báo ra thay vì treo cả phiên test."""
+    def _expired(*_):
+        raise TimeoutError(f"Nav2 chưa active sau {limit_s}s (xem /tmp/robot2wd_nav_test.log)")
+    old = signal.signal(signal.SIGALRM, _expired)
+    signal.alarm(limit_s)
+    try:
+        nav.waitUntilNav2Active()
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
 
 
 def make_pose(x, y, yaw):
@@ -86,7 +118,7 @@ def navigator(sim):
     n = BasicNavigator()
     n.set_parameters([Parameter("use_sim_time", Parameter.Type.BOOL, True)])
     n.setInitialPose(make_pose(0.0, 0.0, 0.0))
-    n.waitUntilNav2Active()
+    wait_nav2_active(n)
     yield n
     n.destroy_node()
     os.killpg(os.getpgid(nav.pid), signal.SIGINT)

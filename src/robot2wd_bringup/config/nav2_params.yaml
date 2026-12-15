@@ -3,6 +3,7 @@
 #  - Controller: RegulatedPurePursuit (nhẹ hơn MPPI, hợp Pi 4 và robot chậm)
 #  - Planner tolerance 0,1 m: đích nằm trong vật cản phải thất bại, không "trượt" sang ô kề bên
 #  - ObstacleLayer dùng /scan, inf_is_valid=true để tia vô cực (không vật cản) vẫn xoá costmap
+#  - AMCL có pose ban đầu mặc định (0,0,0): TF map->odom luôn tồn tại để Nav2 bring-up không thoát; đặt lại bằng RViz khi cần
 amcl:
   ros__parameters:
     alpha1: 0.2
@@ -42,7 +43,13 @@ amcl:
     z_rand: 0.5
     z_short: 0.05
     scan_topic: /scan
-    set_initial_pose: false
+    set_initial_pose: true
+    always_send_initial_pose: false
+    initial_pose:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+      yaw: 0.0
 bt_navigator:
   ros__parameters:
     global_frame: map
