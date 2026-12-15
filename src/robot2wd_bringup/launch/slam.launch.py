@@ -6,7 +6,6 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
 
 
 def generate_launch_description():
@@ -15,9 +14,9 @@ def generate_launch_description():
     use_sim_time = LaunchConfiguration("use_sim_time")
     return LaunchDescription([
         DeclareLaunchArgument("use_sim_time", default_value="true"),
-        Node(package="robot_localization", executable="ekf_node", name="ekf_filter_node", output="screen",
-             parameters=[os.path.join(bringup, "config", "ekf.yaml"), {"use_sim_time": use_sim_time}],
-             remappings=[("odometry/filtered", "/odom")]),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(bringup, "launch", "ekf.launch.py")),
+            launch_arguments={"use_sim_time": use_sim_time}.items()),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(slam_share, "launch", "online_async_launch.py")),
             launch_arguments={"slam_params_file": os.path.join(bringup, "config", "slam_toolbox.yaml"),
