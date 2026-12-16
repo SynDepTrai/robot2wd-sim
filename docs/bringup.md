@@ -110,6 +110,16 @@ ros2 run robot2wd_apps patrol --ros-args -p waypoints:=<file_waypoint.yaml> -p l
 
 Toạ độ waypoint phải lấy theo bản đồ mới của phòng thật (đọc trên RViz), không dùng file mẫu của phòng mô phỏng.
 
+## 8. HuskyLens (tuỳ chọn)
+
+Nối dây, cài đặt và học tag theo `docs/huskylens.md`, rồi thêm `huskylens:=true` vào `real.launch.py`. Kiểm tra:
+
+```bash
+ros2 topic echo /huskylens/detections
+```
+
+Khai báo `tag: <ID>` cho các waypoint có dán tag; `patrol` sẽ xác nhận từng trạm.
+
 ## Khi có sự cố
 
 Xem mục "Xử lý sự cố" trong `README.md`. Pico mất kết nối thì đèn LED nháy; rút cắm lại USB và chạy lại micro-ROS agent.

@@ -8,7 +8,8 @@ bằng `real.launch.py`.
 src/
   robot2wd_description/   thông số robot (robot_params.yaml) + URDF xacro
   robot2wd_bringup/       world, bridge, launch (sim / slam / nav / real), config EKF, slam_toolbox, Nav2, map
-  robot2wd_apps/          patrol (waypoint), metrics, eval_umbmark / eval_nav / eval_ekf_compare
+  robot2wd_apps/          patrol (waypoint, xác nhận trạm bằng tag), metrics, eval_umbmark / eval_nav / eval_ekf_compare
+  robot2wd_vision/        HuskyLens: đọc qua I2C trên Pi (huskylens_node) và bản mô phỏng (huskylens_sim)
 scripts/                  cài môi trường, tạo map, chạy thí nghiệm
 docs/superpowers/         thiết kế (specs/) và kế hoạch thực hiện (plans/)
 ```
@@ -51,6 +52,9 @@ ros2 launch robot2wd_bringup nav.launch.py set_initial_pose:=true map:=$(ros2 pk
 # Terminal 3: tuần tra các waypoint có tên (file mẫu: src/robot2wd_apps/config/waypoints.yaml)
 ros2 run robot2wd_apps patrol --ros-args -p waypoints:=src/robot2wd_apps/config/waypoints.yaml -p loops:=2 -p use_sim_time:=true
 ```
+
+**Xác nhận trạm bằng HuskyLens:** thêm `huskylens:=true` khi chạy `sim.launch.py` và khai báo `tag: <ID>` cho waypoint;
+robot tới trạm sẽ đợi thấy đúng tag, căn tag vào giữa ảnh, rồi mới tính là thành công. Xem `docs/huskylens.md`.
 
 `patrol` in mỗi điểm một dòng `PATROL_RESULT name=... loop=... ok=True|False`, bỏ qua điểm thất bại hoặc quá hạn
 (`-p goal_timeout:=150`) và đi tiếp. Mã thoát 2 chỉ khi file waypoint sai.

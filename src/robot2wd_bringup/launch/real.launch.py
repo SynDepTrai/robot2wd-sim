@@ -42,6 +42,8 @@ def generate_launch_description():
         DeclareLaunchArgument("lidar_port", default_value="/dev/ttyUSB0", description="cổng USB của RPLIDAR A1M8"),
         DeclareLaunchArgument("map", default_value="", description="file map .yaml (bắt buộc khi mode:=nav)"),
         DeclareLaunchArgument("use_sim_time", default_value="false"),
+        DeclareLaunchArgument("huskylens", default_value="false",
+                              description="true: chạy huskylens_node đọc HuskyLens qua I2C (docs/huskylens.md)"),
         OpaqueFunction(function=_check_mode),
 
         Node(package="micro_ros_agent", executable="micro_ros_agent", name="micro_ros_agent", output="screen",
@@ -53,6 +55,8 @@ def generate_launch_description():
                           "angle_compensate": True}]),  # như sllidar_a1_launch.py: không đặt chế độ quét, dùng chế độ điển hình
         Node(package="robot_state_publisher", executable="robot_state_publisher", output="screen",
              parameters=[{"robot_description": robot_description, "use_sim_time": use_sim_time}]),
+        Node(package="robot2wd_vision", executable="huskylens_node", output="screen",
+             condition=IfCondition(LaunchConfiguration("huskylens"))),
 
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(bringup, "launch", "slam.launch.py")),

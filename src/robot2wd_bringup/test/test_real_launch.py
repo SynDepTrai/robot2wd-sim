@@ -52,3 +52,18 @@ def test_micro_ros_agent_baud_matches_firmware():
     _, out = _show_args()
     assert re.search(r"'micro_ros_baudrate':.*?\(default: '921600'\)", out, re.S), out
     assert "--baudrate" in open(LAUNCH, encoding="utf-8").read()
+
+
+def test_huskylens_can_be_enabled_on_the_real_robot():
+    _, out = _show_args()
+    assert re.search(r"'huskylens':.*?\(default: 'false'\)", out, re.S), out
+    text = open(LAUNCH, encoding="utf-8").read()
+    assert 'package="robot2wd_vision", executable="huskylens_node"' in text and "huskylens_sim" not in text
+
+
+def test_sim_launch_offers_the_simulated_huskylens():
+    r = subprocess.run(["ros2", "launch", "robot2wd_bringup", "sim.launch.py", "--show-args"],
+                       capture_output=True, text=True, timeout=60)
+    assert re.search(r"'huskylens':.*?\(default: 'false'\)", r.stdout, re.S), r.stdout
+    sim = os.path.join(get_package_share_directory("robot2wd_bringup"), "launch", "sim.launch.py")
+    assert 'executable="huskylens_sim"' in open(sim, encoding="utf-8").read()

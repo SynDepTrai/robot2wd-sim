@@ -26,6 +26,8 @@ def generate_launch_description():
         DeclareLaunchArgument("headless", default_value="true"),
         DeclareLaunchArgument("use_sim_time", default_value="true"),
         DeclareLaunchArgument("odom_ang_bias", default_value="0.0"),
+        DeclareLaunchArgument("huskylens", default_value="false",
+                              description="true: chạy HuskyLens mô phỏng (tag trong station_tags_sim.yaml)"),
         DeclareLaunchArgument("odom_seed", default_value="0", description="0: ngẫu nhiên; >0: lặp lại được chuỗi nhiễu"),
         SetEnvironmentVariable("LIBGL_ALWAYS_SOFTWARE", "1"),
         ExecuteProcess(
@@ -41,6 +43,8 @@ def generate_launch_description():
         Node(package="ros_gz_bridge", executable="parameter_bridge", output="screen",
              parameters=[{"config_file": os.path.join(bringup, "config", "bridge.yaml"),
                           "use_sim_time": use_sim_time}]),
+        Node(package="robot2wd_vision", executable="huskylens_sim", output="screen",
+             parameters=[{"use_sim_time": use_sim_time}], condition=IfCondition(LaunchConfiguration("huskylens"))),
         Node(package="robot2wd_bringup", executable="odom_noise", output="screen",
              parameters=[{"use_sim_time": use_sim_time,
                           "ang_bias": ParameterValue(LaunchConfiguration("odom_ang_bias"), value_type=float),
