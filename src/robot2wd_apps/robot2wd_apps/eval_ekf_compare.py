@@ -1,5 +1,6 @@
 """So sánh EKF có IMU và không IMU trên cùng một lần chạy hình vuông.
 
+Ba cấu hình: encoder + IMU cùng cho vyaw, không IMU, vyaw chỉ từ IMU.
 Cần: sim với độ lệch góc odometry (ros2 launch robot2wd_bringup sim.launch.py odom_ang_bias:=0.02)
 và ros2 launch robot2wd_bringup ekf_compare.launch.py. Ghi results/ekf_compare.csv (mẫu theo thời gian).
 """
@@ -12,7 +13,7 @@ import rclpy
 from robot2wd_apps.eval_common import EvalNode, drive_square, place_robot, write_csv
 from robot2wd_apps.metrics import angle_error
 
-TOPICS = {"with_imu": "/odom/with_imu", "no_imu": "/odom/no_imu"}
+TOPICS = {"with_imu": "/odom/with_imu", "no_imu": "/odom/no_imu", "imu_yaw": "/odom/imu_yaw"}
 
 
 def relative_errors(truth0, truth, est0, est):
@@ -60,10 +61,11 @@ def main(argv=None) -> int:
         drive_square(node, args.side, True, odom_topic=TOPICS["no_imu"], on_tick=sample)
         node.wait_sim_seconds(1.0)
         sample()
-        write_csv(args.out, ["t_s", "yaw_err_with_imu_rad", "pos_err_with_imu_m", "yaw_err_no_imu_rad", "pos_err_no_imu_m"], rows)
+        header = ["t_s"] + [c for k in TOPICS for c in (f"yaw_err_{k}_rad", f"pos_err_{k}_m")]
+        write_csv(args.out, header, rows)
         last = rows[-1]
-        print(f"EKF_COMPARE final yaw_err with_imu={abs(float(last[1])):.4f} rad  no_imu={abs(float(last[3])):.4f} rad")
-        print(f"EKF_COMPARE final pos_err with_imu={float(last[2]):.3f} m  no_imu={float(last[4]):.3f} m")
+        for i, k in enumerate(TOPICS):
+            print(f"EKF_COMPARE final {k}: yaw_err={abs(float(last[1 + 2 * i])):.4f} rad pos_err={float(last[2 + 2 * i]):.3f} m")
         return 0
     except TimeoutError as e:
         print(f"LỖI: {e}", file=sys.stderr)

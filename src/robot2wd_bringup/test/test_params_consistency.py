@@ -79,3 +79,15 @@ def test_ekf_uses_zero_lateral_velocity_constraint_like_linorobot2():
     for cfg in (ekf, cmp["ekf_with_imu"]["ros__parameters"], cmp["ekf_no_imu"]["ros__parameters"]):
         c = cfg["odom0_config"]
         assert c[6] and c[7] and c[11], "phải fuse vx, vy, vyaw từ odom"
+
+
+def test_ekf_compare_has_gyro_only_yaw_variant():
+    """Biến thể thứ 3: vận tốc góc chỉ lấy từ IMU (encoder chỉ cho vx, vy), để kiểm chứng việc EKF 'trung bình hoá' bias encoder."""
+    share = get_package_share_directory("robot2wd_bringup")
+    cmp = yaml.safe_load(open(os.path.join(share, "config", "ekf_compare.yaml")))
+    assert set(cmp) == {"ekf_with_imu", "ekf_no_imu", "ekf_imu_yaw"}
+    v = cmp["ekf_imu_yaw"]["ros__parameters"]
+    assert v["odom0_config"][6] and v["odom0_config"][7] and not v["odom0_config"][11]
+    assert v["imu0_config"][11]
+    launch = open(os.path.join(share, "launch", "ekf_compare.launch.py"), encoding="utf-8").read()
+    assert "/odom/imu_yaw" in launch

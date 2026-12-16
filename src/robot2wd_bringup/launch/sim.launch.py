@@ -26,6 +26,7 @@ def generate_launch_description():
         DeclareLaunchArgument("headless", default_value="true"),
         DeclareLaunchArgument("use_sim_time", default_value="true"),
         DeclareLaunchArgument("odom_ang_bias", default_value="0.0"),
+        DeclareLaunchArgument("odom_seed", default_value="0", description="0: ngẫu nhiên; >0: lặp lại được chuỗi nhiễu"),
         SetEnvironmentVariable("LIBGL_ALWAYS_SOFTWARE", "1"),
         ExecuteProcess(
             cmd=["gz", "sim", "-s", "-r", "--headless-rendering", world],
@@ -42,5 +43,6 @@ def generate_launch_description():
                           "use_sim_time": use_sim_time}]),
         Node(package="robot2wd_bringup", executable="odom_noise", output="screen",
              parameters=[{"use_sim_time": use_sim_time,
-                          "ang_bias": ParameterValue(LaunchConfiguration("odom_ang_bias"), value_type=float)}]),
+                          "ang_bias": ParameterValue(LaunchConfiguration("odom_ang_bias"), value_type=float),
+                          "seed": ParameterValue(LaunchConfiguration("odom_seed"), value_type=int)}]),
     ])

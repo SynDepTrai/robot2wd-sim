@@ -1,4 +1,5 @@
-"""Hai EKF song song (có/không IMU) cho thí nghiệm so sánh: /odom/with_imu và /odom/no_imu."""
+"""Ba EKF song song cho thí nghiệm so sánh: /odom/with_imu (encoder + IMU cùng cho vyaw), /odom/no_imu,
+/odom/imu_yaw (vyaw chỉ từ IMU)."""
 import os
 
 from ament_index_python.packages import get_package_share_directory
@@ -19,4 +20,7 @@ def generate_launch_description():
         Node(package="robot_localization", executable="ekf_node", name="ekf_no_imu", output="screen",
              parameters=[cfg, {"use_sim_time": use_sim_time}],
              remappings=[("odometry/filtered", "/odom/no_imu")]),
+        Node(package="robot_localization", executable="ekf_node", name="ekf_imu_yaw", output="screen",
+             parameters=[cfg, {"use_sim_time": use_sim_time}],
+             remappings=[("odometry/filtered", "/odom/imu_yaw")]),
     ])

@@ -151,3 +151,11 @@ def navigator(sim):
     stop_nav(nav)
 
 
+
+
+def pytest_collection_modifyitems(items):
+    """Test dùng fixture mô phỏng (sim, probe, navigator, slam_map đều phụ thuộc `sim`) được gắn nhãn `sim`.
+    CI (không có Gazebo) chạy `pytest -m "not sim"`."""
+    for item in items:
+        if "sim" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.sim)

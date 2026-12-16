@@ -1,0 +1,33 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  fast-tests:
+    # Mọi test không cần Gazebo: thông số, cấu hình Nav2/EKF, firmware, launch, script, patrol, số liệu.
+    # Test mô phỏng (nhãn `sim`, khoảng 11 phút với Gazebo) chạy trên máy có Gazebo: python3 -m pytest
+    runs-on: ubuntu-24.04
+    container: ros:jazzy-ros-base
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài phụ thuộc
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox ros-jazzy-robot-localization \
+            ros-jazzy-xacro python3-colcon-common-extensions python3-pytest python3-numpy python3-matplotlib gcc
+      - name: Build
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --symlink-install --packages-select robot2wd_description robot2wd_bringup robot2wd_apps
+      - name: Test (không cần Gazebo)
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          source install/setup.bash
+          python3 -m pytest -m "not sim" -q
+      - name: Kiểm tra cú pháp cấu hình firmware
+        run: gcc -fsyntax-only -x c firmware/robot2wd_pico_config.h
