@@ -12,7 +12,7 @@ add_ros_apt_repo "$SUDO"
 
 $SUDO apt-get install -y -qq \
   ros-jazzy-ros-base ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox \
-  ros-jazzy-robot-localization ros-jazzy-xacro ros-jazzy-teleop-twist-keyboard ros-jazzy-vision-msgs \
+  ros-jazzy-robot-localization ros-jazzy-xacro ros-jazzy-teleop-twist-keyboard ros-jazzy-vision-msgs ros-jazzy-laser-filters \
   python3-colcon-common-extensions python3-rosdep python3-vcstool python3-pytest python3-numpy python3-smbus2 i2c-tools git
 
 [ -f /etc/ros/rosdep/sources.list.d/20-default.list ] || $SUDO rosdep init

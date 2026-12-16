@@ -72,3 +72,9 @@ def test_encoder_counts_are_flagged_until_calibrated(cfg):
     assert "COUNTS_PER_REV_CALIBRATED" in cfg
     if cfg["COUNTS_PER_REV_CALIBRATED"] == "0":
         assert "#warning" in text
+
+
+def test_motor_limits_match_robot_params(cfg):
+    """Mô phỏng (wheel_limiter) và firmware dùng cùng giới hạn vòng quay."""
+    p = load_params(YAML)
+    assert _num(cfg, "MOTOR_MAX_RPM") == p.motor_max_rpm and _num(cfg, "MAX_RPM_RATIO") == p.max_rpm_ratio

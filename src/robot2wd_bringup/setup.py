@@ -28,5 +28,8 @@ setup(
     maintainer_email="dev@robot2wd.local",
     description="Launch và config cho robot 2WD",
     license="Apache-2.0",
-    entry_points={"console_scripts": ["odom_noise = robot2wd_bringup.odom_noise:main"]},
+    entry_points={"console_scripts": [
+        "odom_noise = robot2wd_bringup.odom_noise:main",
+        "wheel_limiter = robot2wd_bringup.wheel_limit:main",
+    ]},
 )

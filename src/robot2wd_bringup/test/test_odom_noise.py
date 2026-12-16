@@ -77,3 +77,11 @@ def test_lateral_velocity_is_reported_as_known_zero():
     out = noisy_message(NoisyOdometry(0.0, 0.0, 0.0), Odometry(), dt=0.1)
     assert out.twist.twist.linear.y == 0.0
     assert 0 < out.twist.covariance[7] <= 1e-3
+
+
+def test_no_drift_while_standing_still():
+    """Encoder thật không đếm khi bánh đứng yên: bias góc chỉ có khi robot chuyển động."""
+    odo = NoisyOdometry(lin_noise=0.0, ang_noise=0.0, ang_bias=0.05, rng=random.Random(0))
+    for _ in range(100):
+        pose = odo.step(v=0.0, w=0.0, dt=0.1)
+    assert pose.yaw == 0.0 and odo.last_twist == (0.0, 0.0)

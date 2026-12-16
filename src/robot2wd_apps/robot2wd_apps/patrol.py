@@ -47,6 +47,11 @@ def run_patrol(nav, waypoints, loops=1, poll_s=0.5, timeout_s=150.0, log=print, 
     return results
 
 
+def patrol_exit_code(results) -> int:
+    """0: có ít nhất một điểm thành công; 3: mọi điểm đều thất bại (1: Nav2 không lên, 2: cấu hình sai)."""
+    return 0 if any(r.succeeded for r in results) else 3
+
+
 def _positive_int(name, value) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value) or value < 1:
         raise ValueError(f"{name} phải là số nguyên >= 1, nhận {value!r}")
@@ -105,7 +110,7 @@ def main(argv=None) -> int:
         results = run_patrol(nav, wps, loops=loops, timeout_s=goal_timeout, verify=verify)
         done = sum(r.succeeded for r in results)
         print(f"PATROL_SUMMARY ok={done} failed={len(results) - done}")
-        return 0
+        return patrol_exit_code(results)
     finally:
         nav.destroy_node()
         rclpy.shutdown()

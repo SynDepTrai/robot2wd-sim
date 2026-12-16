@@ -1,0 +1,17 @@
+# Lọc LiDAR trên robot thật: xoá mọi điểm nằm trong hộp bao thân robot (khung 0,25 x 0,20 m + bánh xe nhô ra,
+# cộng 2 cm mỗi phía). Vỏ Pi, cột đồng, dây cáp sát LiDAR nếu nằm trong mặt quét sẽ bị loại, không thành vật cản giả.
+# Toạ độ trong base_link (gốc tại trục bánh). test_scan_filter.py kiểm tra hộp đủ bao robot nhưng không quá rộng.
+scan_to_scan_filter_chain:
+  ros__parameters:
+    filter1:
+      name: robot_body
+      type: laser_filters/LaserScanBoxFilter
+      params:
+        box_frame: base_link
+        min_x: -0.145
+        max_x: 0.145
+        min_y: -0.15
+        max_y: 0.15
+        min_z: -0.1
+        max_z: 0.3
+        invert: false

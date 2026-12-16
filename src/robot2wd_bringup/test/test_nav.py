@@ -62,11 +62,11 @@ def test_unreachable_goal_fails_cleanly(navigator):
 
 
 def test_missing_map_errors():
-    for extra in ([], ["map:=/nonexistent/room.yaml"]):
+    for extra, message in (([], "Thiếu tham số map:="), (["map:=/nonexistent/room.yaml"], "Không tìm thấy file map")):
         r = subprocess.run(["ros2", "launch", "robot2wd_bringup", "nav.launch.py", *extra],
                            capture_output=True, text=True, timeout=60)
         assert r.returncode != 0
-        assert "map" in (r.stdout + r.stderr).lower()
+        assert message in r.stdout + r.stderr, (r.stdout + r.stderr)[-400:]
 
 
 def test_nav2_params_have_no_yaml_aliases():

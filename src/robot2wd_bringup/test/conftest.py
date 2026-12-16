@@ -50,14 +50,14 @@ def _wait_for_clock(proc, timeout=90):
     node.destroy_node()
     if not got:
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-        subprocess.run(["pkill", "-KILL", "-f", "^gz sim "], check=False)
+        subprocess.run(["pkill", "-KILL", "-f", "^gz sim .*robot2wd_bringup/worlds/"], check=False)
         rclpy.shutdown()
         pytest.fail(f"sim không phát /clock sau {timeout}s (xem /tmp/robot2wd_sim_test.log)")
 
 
 @pytest.fixture(scope="module")
 def sim():
-    stale = subprocess.run(["pgrep", "-af", "lib/robot2wd_bringup/odom_noise|robot_localization/ekf_node|ros_gz_bridge/parameter_bridge|^gz sim "],
+    stale = subprocess.run(["pgrep", "-af", "lib/robot2wd_bringup/odom_noise|ekf_node.*robot2wd_bringup|^gz sim .*robot2wd_bringup/worlds/"],
                            capture_output=True, text=True).stdout.strip()
     if stale:
         pytest.exit(f"Còn tiến trình ROS/Gazebo cũ đang chạy, dừng chúng trước khi test:\n{stale}", returncode=2)
@@ -75,7 +75,7 @@ def sim():
         proc.wait(timeout=20)
     except subprocess.TimeoutExpired:
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-    subprocess.run(["pkill", "-KILL", "-f", "^gz sim "], check=False)  # gz sim bỏ qua SIGTERM
+    subprocess.run(["pkill", "-KILL", "-f", "^gz sim .*robot2wd_bringup/worlds/"], check=False)  # gz sim bỏ qua SIGTERM
     time.sleep(5)  # để thông tin khám phá của Gazebo/DDS về sim cũ hết hạn trước khi module sau dựng sim mới
 
 
@@ -95,7 +95,7 @@ def stop_nav(proc):
         proc.wait(timeout=30)
     except subprocess.TimeoutExpired:
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-    subprocess.run(["pkill", "-KILL", "-f", "robot_localization/ekf_node"], check=False)
+    subprocess.run(["pkill", "-KILL", "-f", "ekf_node.*robot2wd_bringup"], check=False)  # chỉ EKF của dự án này
 
 
 def start_nav(*extra, log, attempts=3, ready_timeout=60):
@@ -106,7 +106,7 @@ def start_nav(*extra, log, attempts=3, ready_timeout=60):
     khám phá DDS/Nav2, không phải logic của dự án, nên test thử lại thay vì thất bại ngẫu nhiên.
     """
     for attempt in range(1, attempts + 1):
-        proc = subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "nav.launch.py", f"map:={MAP}", *extra],
+        proc = subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "nav.launch.py", f"map:={MAP}", "use_sim_time:=true", *extra],
                                 stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True)
         end = time.time() + ready_timeout
         while time.time() < end:
@@ -159,3 +159,13 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if "sim" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.sim)
+
+
+def place_robot(x=0.0, y=0.0, yaw=0.0):
+    """Đặt lại robot trong Gazebo (dịch vụ set_pose của world room)."""
+    req = (f'name: "robot2wd", position: {{x: {x}, y: {y}, z: 0.02}}, '
+           f'orientation: {{z: {math.sin(yaw / 2)}, w: {math.cos(yaw / 2)}}}')
+    r = subprocess.run(["gz", "service", "-s", "/world/room/set_pose", "--reqtype", "gz.msgs.Pose",
+                        "--reptype", "gz.msgs.Boolean", "--timeout", "3000", "--req", req],
+                       capture_output=True, text=True, timeout=30)
+    assert "true" in r.stdout, r.stdout + r.stderr

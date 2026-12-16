@@ -7,7 +7,7 @@ export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
 LOG="${TMPDIR:-/tmp}/gz_smoke.log"
 gz sim -s -r --headless-rendering "$HERE/smoke/lidar_world.sdf" >"$LOG" 2>&1 &
 GZ_PID=$!
-trap 'kill $GZ_PID 2>/dev/null; wait $GZ_PID 2>/dev/null' EXIT
+trap 'kill $GZ_PID 2>/dev/null; sleep 2; kill -KILL $GZ_PID 2>/dev/null; pkill -KILL -f "^gz sim .*smoke/lidar_world.sdf" 2>/dev/null; wait $GZ_PID 2>/dev/null' EXIT  # gz sim bỏ qua SIGTERM
 OUT="$(timeout 90 gz topic -e -t /scan -n 1 2>/dev/null || true)"
 if [ -z "$OUT" ]; then echo "SMOKE_FAIL: không có dữ liệu /scan (log: $LOG)"; tail -n 15 "$LOG"; exit 1; fi
 N=$(echo "$OUT" | grep -c '^ranges:' || true)

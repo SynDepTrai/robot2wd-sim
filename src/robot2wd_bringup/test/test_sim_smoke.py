@@ -2,7 +2,17 @@ import math
 
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
+import pytest
 from sensor_msgs.msg import Imu, LaserScan
+
+from conftest import place_robot
+
+
+@pytest.fixture(autouse=True)
+def robot_at_origin(sim):
+    """Mỗi test bắt đầu với robot đứng yên ở gốc phòng, không phụ thuộc test chạy trước."""
+    place_robot(0.0, 0.0, 0.0)
+    yield
 
 
 def _stamp(msg):
@@ -66,9 +76,9 @@ def test_scan_sees_room_not_own_body(probe):
     scan = probe.msgs["/scan"][-1]
     valid = [r for r in scan.ranges if math.isfinite(r) and r >= scan.range_min]
     assert len(valid) >= 0.9 * len(scan.ranges), f"chỉ {len(valid)}/{len(scan.ranges)} tia hợp lệ"
-    # Thân robot nằm trong bán kính ~0,16 m; sim chia sẻ giữa các test nên robot có thể đã di chuyển,
-    # nhưng hộp/tường gần nhất vẫn cách xa hơn 0,3 m. Tia < 0,3 m nghĩa là LiDAR thấy chính thân robot.
-    assert min(valid) > 0.3, f"tia gần nhất {min(valid):.2f} m: LiDAR đang thấy thân robot"
+    # Robot ở gốc phòng 6x6 m (fixture robot_at_origin): hộp gần nhất cách ~1,5 m, tường 3 m. Tia < 1 m nghĩa là
+    # LiDAR thấy chính thân robot (hoặc robot không ở vị trí mong đợi).
+    assert min(valid) > 1.0, f"tia gần nhất {min(valid):.2f} m: LiDAR đang thấy thân robot"
 
 
 def test_robot_stays_level_after_driving_and_braking(probe):
@@ -146,3 +156,21 @@ def test_reverse_speed_is_clamped_in_ground_truth(probe):
 def test_forward_speed_is_clamped_in_ground_truth(probe):
     speed, _ = _drive_measure_truth(probe, 1.0, 0.0, 2.0)
     assert 0.08 < speed <= 0.15, speed
+
+
+def test_stationary_gyro_shows_the_configured_bias(probe):
+    """Robot đứng yên: trung bình vận tốc góc Z của IMU mô phỏng ≈ ±imu_gyro_bias (Gazebo chọn dấu ngẫu nhiên)."""
+    from robot2wd_description.params import load_params
+    bias = load_params().imu_gyro_bias
+    probe.watch("/imu/data", Imu)
+    probe.spin_until(lambda: False, 1.0)  # chờ robot dừng hẳn sau test trước
+    probe.msgs["/imu/data"].clear()
+    assert probe.spin_until(lambda: len(probe.msgs["/imu/data"]) >= 200, 30)
+    mean = sum(m.angular_velocity.z for m in probe.msgs["/imu/data"]) / len(probe.msgs["/imu/data"])
+    assert abs(abs(mean) - bias) < 0.0015, (mean, bias)
+
+
+def test_combined_turn_is_limited_by_wheel_speed_like_the_firmware(probe):
+    """v = 0,14 cùng w = 1,0 đòi bánh ngoài 0,255 m/s > 0,145 m/s của động cơ: phải bị thu nhỏ (v ≈ 0,08 m/s)."""
+    speed, rate = _drive_measure_truth(probe, 0.14, 1.0, 2.0)
+    assert 0.04 < speed < 0.10 and rate < 0.8, (speed, rate)

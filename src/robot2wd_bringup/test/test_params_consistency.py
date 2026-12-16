@@ -91,3 +91,21 @@ def test_ekf_compare_has_gyro_only_yaw_variant():
     assert v["imu0_config"][11]
     launch = open(os.path.join(share, "launch", "ekf_compare.launch.py"), encoding="utf-8").read()
     assert "/odom/imu_yaw" in launch
+
+
+def _walk(d, path=""):
+    if isinstance(d, dict):
+        for k, v in d.items():
+            yield from _walk(v, f"{path}.{k}" if path else k)
+    else:
+        yield path, d
+
+
+def test_every_nav2_node_uses_base_footprint_and_respects_the_speed_limit(nav, p):
+    for path, value in _walk(nav):
+        key = path.rsplit(".", 1)[-1]
+        if key in ("robot_base_frame", "base_frame_id", "base_frame"):
+            assert value == "base_footprint", path
+        if key in ("v_linear_max", "desired_linear_vel", "max_vel_x", "max_speed_xy"):
+            assert value <= p.max_linear, f"{path} = {value} > {p.max_linear}"
+    assert "loopback_simulator" not in nav   # chỉ dùng cho mô phỏng không có Gazebo, không dùng ở đây

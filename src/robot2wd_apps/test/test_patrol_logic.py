@@ -132,3 +132,9 @@ def test_tag_is_not_checked_when_navigation_failed():
     res = run_patrol(FakeNavigator(fail_names=[(2.0, 0.0)]), wps, loops=1, poll_s=0.0,
                      verify=lambda wp: calls.append(wp) or "confirmed")
     assert calls == [] and res[0].tag == "skipped" and not res[0].succeeded
+
+
+def test_exit_code_reports_a_patrol_where_every_point_failed():
+    from robot2wd_apps.patrol import patrol_exit_code
+    assert patrol_exit_code([PatrolResult("a", 1, True), PatrolResult("b", 1, False)]) == 0
+    assert patrol_exit_code([PatrolResult("a", 1, False), PatrolResult("b", 1, False, "missing")]) == 3

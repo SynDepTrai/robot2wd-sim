@@ -68,3 +68,12 @@ def test_huskylens_link_follows_params():
     assert math.isclose(xyz[0], p.huskylens_x)
     assert math.isclose(xyz[2] + p.wheel_diameter / 2, p.huskylens_height)
     assert p.huskylens_height < p.lidar_height  # không che mặt quét của LiDAR
+
+
+def test_simulated_gyro_has_residual_bias_from_params():
+    """MPU6050 được firmware hiệu chỉnh lúc khởi động (CalibrateGyro) nhưng vẫn còn bias nhỏ; IMU mô phỏng phải có bias đó."""
+    p = load_params(YAML)
+    assert 0 < p.imu_gyro_bias < 0.02
+    sensor = next(s for s in _urdf_root().iter("sensor") if s.get("name") == "imu")
+    z = sensor.find("imu/angular_velocity/z/noise")
+    assert math.isclose(float(z.find("bias_mean").text), p.imu_gyro_bias)

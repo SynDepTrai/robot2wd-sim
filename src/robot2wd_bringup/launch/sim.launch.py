@@ -45,6 +45,8 @@ def generate_launch_description():
                           "use_sim_time": use_sim_time}]),
         Node(package="robot2wd_vision", executable="huskylens_sim", output="screen",
              parameters=[{"use_sim_time": use_sim_time}], condition=IfCondition(LaunchConfiguration("huskylens"))),
+        Node(package="robot2wd_bringup", executable="wheel_limiter", output="screen",
+             parameters=[{"use_sim_time": use_sim_time}]),
         Node(package="robot2wd_bringup", executable="odom_noise", output="screen",
              parameters=[{"use_sim_time": use_sim_time,
                           "ang_bias": ParameterValue(LaunchConfiguration("odom_ang_bias"), value_type=float),

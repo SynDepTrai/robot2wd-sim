@@ -27,8 +27,9 @@ class NoisyOdometry:
         self.last_twist = (0.0, 0.0)
 
     def noisy_twist(self, v, w):
+        moving = abs(v) > 1e-3 or abs(w) > 1e-3  # bánh đứng yên thì encoder không đếm: không có bias
         return (v * (1.0 + self.rng.gauss(0.0, self.lin_noise)),
-                w * (1.0 + self.rng.gauss(0.0, self.ang_noise)) + self.ang_bias)
+                w * (1.0 + self.rng.gauss(0.0, self.ang_noise)) + (self.ang_bias if moving else 0.0))
 
     def step(self, v, w, dt):
         nv, nw = self.noisy_twist(v, w)

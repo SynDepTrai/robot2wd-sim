@@ -13,7 +13,7 @@ def generate_launch_description():
     slam_share = get_package_share_directory("slam_toolbox")
     use_sim_time = LaunchConfiguration("use_sim_time")
     return LaunchDescription([
-        DeclareLaunchArgument("use_sim_time", default_value="true"),
+        DeclareLaunchArgument("use_sim_time", default_value="false"),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(bringup, "launch", "ekf.launch.py")),
             launch_arguments={"use_sim_time": use_sim_time}.items()),

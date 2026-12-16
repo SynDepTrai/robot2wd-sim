@@ -49,10 +49,17 @@ def generate_launch_description():
         Node(package="micro_ros_agent", executable="micro_ros_agent", name="micro_ros_agent", output="screen",
              arguments=["serial", "--dev", LaunchConfiguration("serial_port"),
                         "--baudrate", LaunchConfiguration("micro_ros_baudrate")]),
+        # respawn: LiDAR cắm sau khi launch, hoặc rút ra cắm lại, thì driver tự chạy lại sau 3 s thay vì mất /scan
         Node(package="sllidar_ros2", executable="sllidar_node", name="sllidar_node", output="screen",
+             respawn=True, respawn_delay=3.0,
              parameters=[{"channel_type": "serial", "serial_port": LaunchConfiguration("lidar_port"),
                           "serial_baudrate": 115200, "frame_id": "laser", "inverted": False,
-                          "angle_compensate": True}]),  # như sllidar_a1_launch.py: không đặt chế độ quét, dùng chế độ điển hình
+                          "angle_compensate": True}],  # như sllidar_a1_launch.py: không đặt chế độ quét, dùng chế độ điển hình
+             remappings=[("scan", "/scan_raw")]),
+        # Xoá điểm rơi trên thân robot (config/laser_filter.yaml), phát /scan cho SLAM, AMCL, Nav2
+        Node(package="laser_filters", executable="scan_to_scan_filter_chain", name="scan_to_scan_filter_chain",
+             output="screen", parameters=[os.path.join(bringup, "config", "laser_filter.yaml")],
+             remappings=[("scan", "/scan_raw"), ("scan_filtered", "/scan")]),
         Node(package="robot_state_publisher", executable="robot_state_publisher", output="screen",
              parameters=[{"robot_description": robot_description, "use_sim_time": use_sim_time}]),
         Node(package="robot2wd_vision", executable="huskylens_node", output="screen",

@@ -27,7 +27,7 @@ def _read_pgm(path):
 @pytest.fixture(scope="module")
 def slam_map(sim, tmp_path_factory):
     out = tmp_path_factory.mktemp("maps") / "room"
-    slam = subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "slam.launch.py"],
+    slam = subprocess.Popen(["ros2", "launch", "robot2wd_bringup", "slam.launch.py", "use_sim_time:=true"],
                             stdout=open("/tmp/robot2wd_slam_test.log", "w"), stderr=subprocess.STDOUT,
                             start_new_session=True)
     try:

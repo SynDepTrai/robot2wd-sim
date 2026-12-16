@@ -63,24 +63,29 @@ sửa, mỗi lỗi có test thất bại trước:
 - I7 script treo khi sim không chạy → `test_eval_cli.py`, `test_scripts.py`.
 - I8 dung sai test nới lỏng, thiếu test kẹp tốc độ góc/lùi → siết lại và thêm test (có kiểm tra đột biến).
 
-## 3. Việc nhỏ chưa làm (Minor, hoãn)
+## 3. Việc nhỏ từng hoãn (cập nhật 2026-12-16)
 
-- Các test trong `test_sim_smoke.py` dùng chung một sim nên robot trôi dần; test LiDAR phụ thuộc thứ tự chạy (nên reset pose bằng fixture).
-- `test_slam.py` dừng SLAM chỉ bằng `wait(30)` mà không có SIGKILL dự phòng.
-- Các mẫu `pkill` trong script dọn dẹp và test có thể giết `gz sim`/EKF không liên quan của người dùng; tên file log `/tmp/*.log` cố định va chạm khi chạy song song;
-  `smoke_gz_lidar.sh` chỉ gửi SIGTERM (mà `gz sim` bỏ qua).
-- Chưa giới hạn tốc độ từng bánh: v = 0,14 cùng w = 1,0 cho bánh ngoài 0,255 m/s, vượt khả năng động cơ thật (~0,17 m/s).
-- `ekf.launch.py`, `slam.launch.py`, `nav.launch.py` mặc định `use_sim_time:=true` (`real.launch.py` truyền `false`).
-- IMU mô phỏng không có gyro bias (lạc quan so với MPU6050 thật).
-- Còn nhiều giả định nằm cứng trong xacro thay vì `robot_params.yaml` (offset bánh mắt trâu, độ cao và tần số IMU, khối lượng bánh, góc lắp LiDAR;
-  trên A1M8 thật hướng 0° thường cần yaw = π).
-- Bộ đọc waypoint: YAML sai cú pháp, `waypoints: 5` hoặc đường dẫn là thư mục gây traceback; khoá lạ (gõ nhầm `yew`) bị bỏ qua âm thầm.
-- `patrol` chờ vô hạn nếu Nav2 không chạy và trả 0 kể cả khi mọi điểm thất bại.
-- `nav2_params.yaml` còn sót: `v_linear_max: 0.15` của docking, `behavior_server` dùng `base_link`, khối `route_server`/`loopback_simulator`;
-  `ekf.yaml` chưa ràng buộc vy = 0.
-- `LIBGL_ALWAYS_SOFTWARE=1` ép ở mọi nơi; `env.sh` luôn đặt `/usr/bin` lên đầu PATH; sim không có `/scan` thì không báo lỗi rõ.
-- `odom_noise` cộng `ang_bias` cả khi robot đứng yên; `seed=0` nghĩa là không tái lập được.
-- `test_missing_map_errors` chỉ kiểm tra chữ "map" xuất hiện đâu đó trong thông báo.
+Tất cả các mục do reviewer nêu đã được xử lý, mỗi mục có test:
+
+| Mục | Cách xử lý |
+|---|---|
+| Test mô phỏng dùng chung sim, phụ thuộc thứ tự | Fixture `robot_at_origin` đặt lại robot trước mỗi test; ngưỡng LiDAR siết lại > 1 m |
+| `test_slam.py` thiếu SIGKILL dự phòng | Teardown chung trong `conftest.py` dừng cả nhóm tiến trình |
+| `pkill` có thể giết Gazebo/EKF khác của người dùng | Mẫu chỉ khớp `robot2wd_bringup/worlds/` và EKF của dự án; script smoke có SIGKILL |
+| Chưa giới hạn tốc độ từng bánh | Node `wheel_limiter` chép đúng `Kinematics::calculateRPM` của firmware (thu nhỏ cả v và w) |
+| Launch dùng chung mặc định `use_sim_time:=true` | Mặc định `false`; mọi chỗ chạy mô phỏng truyền `true` |
+| IMU mô phỏng không có gyro bias | `imu_gyro_bias` 0,003 rad/s (bias còn lại sau `CalibrateGyro()` của firmware) |
+| Giả định LiDAR nằm cứng trong xacro | `lidar_x`, `lidar_yaw` trong `robot_params.yaml` |
+| Bộ đọc waypoint gây traceback, bỏ qua khoá lạ | Báo `WaypointError` rõ ràng; khoá lạ bị từ chối |
+| `patrol` chờ Nav2 vô hạn, trả 0 khi mọi điểm thất bại | `nav2_timeout`; mã thoát 3 khi mọi điểm thất bại |
+| `nav2_params.yaml` còn sót | `base_footprint` ở mọi node (kể cả `docking_server`), docking ≤ 0,14 m/s, bỏ `loopback_simulator` |
+| `ekf.yaml` chưa ràng buộc vy = 0 | Đã fuse vy như linorobot2 |
+| `odom_noise` trôi khi đứng yên | Bias chỉ có khi robot chuyển động |
+| Test thiếu map kiểm tra lỏng | Kiểm tra đúng thông báo lỗi |
+
+Còn lại (chấp nhận, ghi nhận): `LIBGL_ALWAYS_SOFTWARE=1` vẫn ép trong `env.sh` và `sim.launch.py` (an toàn cho máy không GPU,
+chậm hơn trên máy có GPU); `odom_noise` với `seed=0` không tái lập được (dùng `odom_seed` > 0 khi cần lặp lại);
+giả định hình học khác (offset bánh mắt trâu, khối lượng bánh) vẫn trong xacro.
 
 ## 4. Chưa kiểm chứng (cần phần cứng)
 

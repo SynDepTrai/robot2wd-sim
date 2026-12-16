@@ -39,7 +39,7 @@ source install/setup.bash
 ros2 launch robot2wd_bringup sim.launch.py
 
 # Terminal 2a: xây map mới (EKF + slam_toolbox), lái bằng teleop rồi lưu map
-ros2 launch robot2wd_bringup slam.launch.py
+ros2 launch robot2wd_bringup slam.launch.py use_sim_time:=true
 ros2 run teleop_twist_keyboard teleop_twist_keyboard
 
 # hoặc tự động: chạy một vòng và lưu src/robot2wd_bringup/maps/room.*
@@ -47,7 +47,7 @@ bash scripts/make_room_map.sh
 
 # Terminal 2b: điều hướng trên map có sẵn. Trong sim robot bắt đầu ở gốc map nên thêm set_initial_pose:=true;
 # trên robot thật bỏ tham số này và đặt pose bằng "2D Pose Estimate" trong RViz (Nav2 chờ tối đa 300 s)
-ros2 launch robot2wd_bringup nav.launch.py set_initial_pose:=true map:=$(ros2 pkg prefix robot2wd_bringup)/share/robot2wd_bringup/maps/room.yaml
+ros2 launch robot2wd_bringup nav.launch.py use_sim_time:=true set_initial_pose:=true map:=$(ros2 pkg prefix robot2wd_bringup)/share/robot2wd_bringup/maps/room.yaml
 
 # Terminal 3: tuần tra các waypoint có tên (file mẫu: src/robot2wd_apps/config/waypoints.yaml)
 ros2 run robot2wd_apps patrol --ros-args -p waypoints:=src/robot2wd_apps/config/waypoints.yaml -p loops:=2 -p use_sim_time:=true

@@ -7,6 +7,8 @@ robot2wd:
   track: 0.23             # m, tâm-tâm. = 0,26 (mép ngoài - mép ngoài, người dùng đo) - wheel_width
   max_linear: 0.14        # m/s. 50 rpm x pi x 0,065 = 0,17 lý thuyết, trừ sụt áp L298N
   max_angular: 1.0        # rad/s
+  motor_max_rpm: 50       # GM25-370 12V 50 rpm (BOM); = MOTOR_MAX_RPM trong firmware
+  max_rpm_ratio: 0.85     # = MAX_RPM_RATIO trong firmware: mỗi bánh tối đa 42,5 rpm = 0,145 m/s
   chassis_x: 0.25         # m. Mica 20x25 cm (BOM dòng 31)
   chassis_y: 0.20         # m
   chassis_z: 0.09         # m. Khung 2 tầng, cách nhau 50 mm
@@ -25,4 +27,6 @@ robot2wd:
   huskylens_hfov: 1.05    # rad (~60°). ASSUMPTION: trang sản phẩm DFRobot không ghi góc nhìn; đo lại bằng thực tế
   huskylens_max_range: 1.5  # m. ASSUMPTION: tầm đọc tag cạnh 10 cm, đo lại khi có thiết bị
   imu_gyro_noise: 0.005   # rad/s. ASSUMPTION: MPU6050 rẻ tiền
+  imu_gyro_bias: 0.003    # rad/s (~0,17°/s). ASSUMPTION: bias còn lại sau CalibrateGyro() lúc firmware khởi động
+                          # (robot phải đứng yên khi bật nguồn); Gazebo chọn dấu +/- ngẫu nhiên mỗi lần chạy
   imu_accel_noise: 0.05   # m/s^2. ASSUMPTION: MPU6050 rẻ tiền

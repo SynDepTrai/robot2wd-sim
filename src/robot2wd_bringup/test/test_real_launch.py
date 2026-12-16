@@ -67,3 +67,18 @@ def test_sim_launch_offers_the_simulated_huskylens():
     assert re.search(r"'huskylens':.*?\(default: 'false'\)", r.stdout, re.S), r.stdout
     sim = os.path.join(get_package_share_directory("robot2wd_bringup"), "launch", "sim.launch.py")
     assert 'executable="huskylens_sim"' in open(sim, encoding="utf-8").read()
+
+
+def test_real_lidar_goes_through_the_body_filter_and_respawns():
+    text = open(LAUNCH, encoding="utf-8").read()
+    assert '("scan", "/scan_raw")' in text                      # driver phát /scan_raw
+    assert 'executable="scan_to_scan_filter_chain"' in text and '("scan_filtered", "/scan")' in text
+    assert "respawn=True" in text                               # LiDAR cắm muộn hoặc rút ra cắm lại vẫn chạy tiếp
+
+
+def test_shared_launch_files_default_to_real_time():
+    """ekf/slam/nav chạy cả trên Pi: mặc định thời gian thật; mô phỏng phải truyền use_sim_time:=true."""
+    for name in ("ekf.launch.py", "slam.launch.py", "nav.launch.py"):
+        r = subprocess.run(["ros2", "launch", "robot2wd_bringup", name, "--show-args"],
+                           capture_output=True, text=True, timeout=60)
+        assert re.search(r"'use_sim_time':.*?\(default: 'false'\)", r.stdout, re.S), name

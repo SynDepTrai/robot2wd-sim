@@ -31,7 +31,7 @@ def generate_launch_description():
         param_rewrites={"set_initial_pose": LaunchConfiguration("set_initial_pose")}, convert_types=True)
     return LaunchDescription([
         DeclareLaunchArgument("map", default_value="", description="File map .yaml (bắt buộc)"),
-        DeclareLaunchArgument("use_sim_time", default_value="true"),
+        DeclareLaunchArgument("use_sim_time", default_value="false"),
         DeclareLaunchArgument("set_initial_pose", default_value="false",
                               description="true: AMCL tự đặt pose ban đầu (0,0,0); chỉ cho mô phỏng"),
         OpaqueFunction(function=_check_map),

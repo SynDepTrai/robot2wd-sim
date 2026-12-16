@@ -12,6 +12,8 @@ class RobotParams:
     track: float
     max_linear: float
     max_angular: float
+    motor_max_rpm: float
+    max_rpm_ratio: float
     chassis_x: float
     chassis_y: float
     chassis_z: float
@@ -29,6 +31,7 @@ class RobotParams:
     huskylens_hfov: float
     huskylens_max_range: float
     imu_gyro_noise: float
+    imu_gyro_bias: float
     imu_accel_noise: float
 
 
