@@ -82,12 +82,12 @@ Kết quả mới nhất: `docs/results/report.md` (bảng, biểu đồ) và ph
 
 | Thí nghiệm | Kết quả |
 |---|---|
-| Nav2, 20 đích ngẫu nhiên | 20/20 thành công; sai số vị trí thật 0,074 ± 0,031 m |
-| UMBmark, cạnh 1,5 m (`odom_ang_bias` 0,01) | 0,094 m (ngược chiều kim đồng hồ) và 0,153 m (cùng chiều): dấu hiệu sai số hệ thống |
-| EKF, sai số hướng cuối (`odom_ang_bias` 0,02) | không IMU 0,687 rad; encoder + IMU 0,454 rad; vận tốc góc chỉ từ IMU 0,008 rad |
+| Nav2, 20 đích ngẫu nhiên | 20/20 thành công; sai số vị trí thật 0,070 ± 0,031 m |
+| UMBmark, cạnh 1,5 m (`odom_ang_bias` 0,01) | 0,136 m và 0,117 m theo hai chiều, sai số hướng đổi dấu: dấu hiệu sai số hệ thống |
+| EKF, sai số hướng cuối (encoder lệch 0,02 rad/s, gyro bias 0,003 rad/s) | không IMU 0,625; encoder + IMU 0,397 ± 0,156 (tuỳ dấu bias); vận tốc góc chỉ từ IMU 0,235 rad |
 
-Fuse cả encoder và IMU cho vận tốc góc vẫn giữ lại khoảng 2/3 bias của encoder, vì EKF cân theo covariance mà covariance không mô
-tả bias. IMU mô phỏng không có bias nên kết quả "chỉ từ IMU" là lạc quan; xem khuyến nghị đo trên robot thật trong `docs/results/README.md`.
+Kết luận về EKF phụ thuộc tỉ lệ giữa bias encoder và bias con quay (cả hai đều là giả định); xem `docs/results/README.md` và cách
+đo trên robot thật để chọn cấu hình.
 
 ## 4. Chạy trên robot thật
 
