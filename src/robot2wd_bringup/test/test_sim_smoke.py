@@ -120,7 +120,9 @@ def _drive_measure_truth(probe, linear, angular, sim_seconds):
     pub.publish(Twist())
     t_end, p_end = snapshot
     yaw = lambda m: math.atan2(2 * m.pose.orientation.w * m.pose.orientation.z, 1 - 2 * m.pose.orientation.z ** 2)
-    dt = t_end - t_start
+    # Thời gian lấy từ chính message vị trí thật (đồng hồ sim), không trộn với dấu thời gian odom: hai luồng lệch nhau
+    # 1-2 khung (33-66 ms) làm tốc độ đo trên cửa sổ 1 s sai tới ~7% (từng làm test này thất bại ngẫu nhiên).
+    dt = _stamp(p_end) - _stamp(p_start)
     dist = math.hypot(p_end.pose.position.x - p_start.pose.position.x, p_end.pose.position.y - p_start.pose.position.y)
     dyaw = math.atan2(math.sin(yaw(p_end) - yaw(p_start)), math.cos(yaw(p_end) - yaw(p_start)))
     return dist / dt, abs(dyaw) / dt
@@ -128,8 +130,12 @@ def _drive_measure_truth(probe, linear, angular, sim_seconds):
 
 def test_angular_velocity_is_clamped_in_ground_truth(probe):
     """Review Focus #5: lệnh quay 3 rad/s không được làm robot THẬT quay nhanh hơn 1,0 rad/s."""
-    _, rate = _drive_measure_truth(probe, 0.0, 3.0, 1.0)
-    assert 0.5 < rate <= 1.1, rate
+    _, rate = _drive_measure_truth(probe, 0.0, 3.0, 2.0)
+    # Ngưỡng 1,2 chứ không 1,1: bánh rộng 3 cm nên điểm tiếp đất trong Gazebo có thể ở mép trong, khoảng cách bánh
+    # hiệu dụng còn ~0,20 m thay vì 0,23 m, robot quay thật tới ~1,12 rad/s (đo lặp nhiều lần). Test nhằm bắt lỗi
+    # KHÔNG kẹp tốc độ (lệnh 3 rad/s). Đột biến max_angular=3 vẫn làm test thất bại, nhưng ở cận dưới: bánh trượt nên
+    # robot chỉ quay ~0,47 rad/s. Hai cận cùng nhau bắt được cả việc không kẹp lẫn mô hình bánh bất thường.
+    assert 0.5 < rate <= 1.2, rate
 
 
 def test_reverse_speed_is_clamped_in_ground_truth(probe):

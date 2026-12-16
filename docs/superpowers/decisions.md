@@ -114,3 +114,14 @@ sllidar không nên đặt `scan_mode` cho A1 (đã sửa `real.launch.py`).
   hai nguồn vận tốc góc có covariance xấp xỉ nhau nên giữ lại phần lớn bias encoder; kiểm chứng bằng biến thể `ekf_imu_yaw`.
 - Không đổi `ekf.yaml` mặc định cho robot thật, vì IMU mô phỏng không có gyro bias; khuyến nghị đo cả hai cấu hình trên robot thật.
 - CI GitHub Actions: test không cần Gazebo (`pytest -m "not sim"`) và build firmware Pico.
+
+## 7. HuskyLens (2026-12-16)
+
+- Dùng HuskyLens thế hệ 1 (SEN0305), thuật toán Tag Recognition, nối I2C của Pi (không qua Pico). Giao thức theo tài liệu
+  chính thức v0.5.1; khung mẫu ARROW trong tài liệu ghi checksum 0x5A, đúng là 0x59 (đã đối chiếu thư viện C chính thức).
+- Gazebo không mô phỏng được HuskyLens: `huskylens_sim` dùng vị trí thật + bản đồ tag + camera lỗ kim. Không mô phỏng che khuất,
+  ánh sáng, nhận nhầm. Góc nhìn 60° và tầm 1,5 m là giả định (trang sản phẩm không ghi).
+- Mức điện áp kéo lên I2C của HuskyLens chưa kiểm chứng: tài liệu yêu cầu đo trước khi nối vào chân 3,3 V của Pi.
+- Test kẹp tốc độ góc: robot mô phỏng quay thật ~1,12 rad/s khi lệnh 1,0 (điểm tiếp đất ở mép trong bánh rộng 3 cm làm khoảng cách
+  bánh hiệu dụng ngắn lại). Ngưỡng nâng 1,1 → 1,2; khoảng thời gian đo lấy từ message vị trí thật. Robot thật cần hiệu chỉnh
+  `LR_WHEELS_DISTANCE` bằng phép quay 360° (bước 4 trong bring-up).
