@@ -15,6 +15,7 @@ class Waypoint:
     x: float
     y: float
     yaw: float = 0.0
+    tag: int | None = None  # ID tag HuskyLens ở trạm này (tuỳ chọn)
 
 
 def _number(entry, key, default=None):
@@ -28,7 +29,7 @@ def _number(entry, key, default=None):
     return float(value)
 
 
-ALLOWED_KEYS = {"name", "x", "y", "yaw"}
+ALLOWED_KEYS = {"name", "x", "y", "yaw", "tag"}
 
 
 def load_waypoints(path: str) -> list[Waypoint]:
@@ -52,10 +53,13 @@ def load_waypoints(path: str) -> list[Waypoint]:
             raise WaypointError(f"waypoint thiếu trường 'name': {entry!r}")
         unknown = set(entry) - ALLOWED_KEYS
         if unknown:
-            raise WaypointError(f"waypoint {entry['name']!r} có khoá lạ {sorted(unknown)} (chỉ dùng name, x, y, yaw)")
+            raise WaypointError(f"waypoint {entry['name']!r} có khoá lạ {sorted(unknown)} (chỉ dùng name, x, y, yaw, tag)")
         name = str(entry["name"])
         if name in seen:
             raise WaypointError(f"tên waypoint trùng: {name!r}")
         seen.add(name)
-        result.append(Waypoint(name, _number(entry, "x"), _number(entry, "y"), _number(entry, "yaw", 0.0)))
+        tag = entry.get("tag")
+        if tag is not None and (isinstance(tag, bool) or not isinstance(tag, int) or tag < 1):
+            raise WaypointError(f"waypoint {name!r}: 'tag' phải là số nguyên >= 1 (ID tag đã học), nhận {tag!r}")
+        result.append(Waypoint(name, _number(entry, "x"), _number(entry, "y"), _number(entry, "yaw", 0.0), tag))
     return result

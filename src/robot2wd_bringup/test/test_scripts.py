@@ -45,4 +45,4 @@ def test_robot_setup_does_not_rebuild_third_party_with_symlinks():
     text = open(os.path.join(REPO, "scripts", "setup_robot.sh"), encoding="utf-8").read()
     for line in text.splitlines():
         if line.strip().startswith("colcon build") and "--symlink-install" in line:
-            assert "--packages-select robot2wd_description robot2wd_bringup robot2wd_apps" in line, line
+            assert "--packages-select robot2wd_description robot2wd_bringup robot2wd_apps robot2wd_vision" in line, line

@@ -20,5 +20,9 @@ robot2wd:
   lidar_range_max: 12.0   # m. RPLIDAR A1M8 datasheet
   lidar_hz: 5.5           # Hz. RPLIDAR A1M8 datasheet (điển hình)
   lidar_samples: 360      # mẫu/vòng. ASSUMPTION: giảm từ ~1450 để Pi 4 / sandbox chạy nhẹ
+  huskylens_x: 0.11       # m trước trục bánh. ASSUMPTION: mép trước tầng 1
+  huskylens_height: 0.07  # m trên mặt đất. ASSUMPTION: thấp hơn mặt quét LiDAR để không che
+  huskylens_hfov: 1.05    # rad (~60°). ASSUMPTION: trang sản phẩm DFRobot không ghi góc nhìn; đo lại bằng thực tế
+  huskylens_max_range: 1.5  # m. ASSUMPTION: tầm đọc tag cạnh 10 cm, đo lại khi có thiết bị
   imu_gyro_noise: 0.005   # rad/s. ASSUMPTION: MPU6050 rẻ tiền
   imu_accel_noise: 0.05   # m/s^2. ASSUMPTION: MPU6050 rẻ tiền

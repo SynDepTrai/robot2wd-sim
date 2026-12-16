@@ -1,0 +1,6 @@
+# Tag (in AprilTag, cạnh 10 cm) dán trên tường phòng mô phỏng, ở độ cao camera HuskyLens.
+# yaw = hướng mặt tag quay ra (pháp tuyến), rad. ID = thứ tự tag đã cho HuskyLens học.
+tags:
+  - {id: 1, x: 3.0,  y: -0.5, yaw: 3.14159,  size: 0.10}   # tường đông, quay vào phòng (hướng -x)
+  - {id: 2, x: -2.0, y: 3.0,  yaw: -1.5708,  size: 0.10}   # tường bắc, quay vào phòng (hướng -y)
+  - {id: 3, x: -3.0, y: 1.0,  yaw: 0.0,      size: 0.10}   # tường tây, quay vào phòng (hướng +x)

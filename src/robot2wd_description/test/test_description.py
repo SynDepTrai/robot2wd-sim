@@ -59,3 +59,12 @@ def test_laser_mount_follows_params():
     rpy = [float(v) for v in joint.find("origin").get("rpy", "0 0 0").split()]
     assert math.isclose(xyz[0], p.lidar_x) and math.isclose(rpy[2], p.lidar_yaw)
     assert math.isclose(xyz[2] + p.wheel_diameter / 2, p.lidar_height)
+
+
+def test_huskylens_link_follows_params():
+    p = load_params(YAML)
+    joint = next(j for j in _urdf_root().findall("joint") if j.get("name") == "huskylens_joint")
+    xyz = [float(v) for v in joint.find("origin").get("xyz").split()]
+    assert math.isclose(xyz[0], p.huskylens_x)
+    assert math.isclose(xyz[2] + p.wheel_diameter / 2, p.huskylens_height)
+    assert p.huskylens_height < p.lidar_height  # không che mặt quét của LiDAR

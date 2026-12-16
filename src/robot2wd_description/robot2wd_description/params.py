@@ -24,6 +24,10 @@ class RobotParams:
     lidar_range_max: float
     lidar_hz: float
     lidar_samples: int
+    huskylens_x: float
+    huskylens_height: float
+    huskylens_hfov: float
+    huskylens_max_range: float
     imu_gyro_noise: float
     imu_accel_noise: float
 

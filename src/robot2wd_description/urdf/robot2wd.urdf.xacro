@@ -62,6 +62,12 @@
     <parent link="base_link"/><child link="laser"/>
     <origin xyz="${P['lidar_x']} 0 ${P['lidar_height'] - wr}" rpy="0 0 ${P['lidar_yaw']}"/>
   </joint>
+  <!-- HuskyLens: chỉ khai báo frame (thiết bị tự xử lý ảnh, phát kết quả qua /huskylens/detections) -->
+  <link name="huskylens"/>
+  <joint name="huskylens_joint" type="fixed">
+    <parent link="base_link"/><child link="huskylens"/>
+    <origin xyz="${P['huskylens_x']} 0 ${P['huskylens_height'] - wr}"/>
+  </joint>
   <link name="imu_link"/>
   <joint name="imu_joint" type="fixed">
     <parent link="base_link"/><child link="imu_link"/><origin xyz="0 0 0.02"/>

@@ -80,3 +80,14 @@ def test_unknown_key_is_rejected_instead_of_silently_defaulting(tmp_path):
     """Gõ nhầm 'yew' thay cho 'yaw' từng bị bỏ qua âm thầm và yaw thành 0."""
     with pytest.raises(WaypointError, match="yew"):
         load_waypoints(_write(tmp_path, "waypoints:\n  - {name: a, x: 1, y: 1, yew: 1.57}\n"))
+
+
+def test_optional_tag_id(tmp_path):
+    wps = load_waypoints(_write(tmp_path, "waypoints:\n  - {name: a, x: 1, y: 1, tag: 3}\n  - {name: b, x: 2, y: 2}\n"))
+    assert wps[0].tag == 3 and wps[1].tag is None
+
+
+def test_invalid_tag_id_raises(tmp_path):
+    for bad in ("0", "-1", "abc", "1.5"):
+        with pytest.raises(WaypointError, match="tag"):
+            load_waypoints(_write(tmp_path, f"waypoints:\n  - {{name: a, x: 1, y: 1, tag: {bad}}}\n"))

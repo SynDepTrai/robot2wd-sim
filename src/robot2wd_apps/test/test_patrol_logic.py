@@ -115,3 +115,20 @@ def test_cli_gives_up_clearly_when_nav2_is_not_running(tmp_path):
     """Trước đây patrol chờ waitUntilNav2Active() vô hạn khi Nav2 chưa chạy."""
     r = _cli(tmp_path, "waypoints:\n  - {name: a, x: 1, y: 1}\n", "nav2_timeout:=3")
     assert r.returncode == 1 and "Nav2" in r.stderr, (r.returncode, r.stderr[-300:])
+
+
+def test_station_tag_is_verified_after_arrival_and_decides_success():
+    wps = [Waypoint("a", 1.0, 0.0, 0.0, tag=1), Waypoint("b", 2.0, 0.0, 0.0, tag=2), Waypoint("c", 3.0, 0.0, 0.0)]
+    verdicts = {"a": "confirmed", "b": "wrong:5"}
+    lines = []
+    res = run_patrol(FakeNavigator(), wps, loops=1, poll_s=0.0, verify=lambda wp: verdicts[wp.name], log=lines.append)
+    assert [(r.name, r.succeeded, r.tag) for r in res] == [("a", True, "confirmed"), ("b", False, "wrong:5"), ("c", True, None)]
+    assert "tag=wrong:5" in lines[1] and "tag=" not in lines[2]
+
+
+def test_tag_is_not_checked_when_navigation_failed():
+    calls = []
+    wps = [Waypoint("b", 2.0, 0.0, 0.0, tag=2)]
+    res = run_patrol(FakeNavigator(fail_names=[(2.0, 0.0)]), wps, loops=1, poll_s=0.0,
+                     verify=lambda wp: calls.append(wp) or "confirmed")
+    assert calls == [] and res[0].tag == "skipped" and not res[0].succeeded

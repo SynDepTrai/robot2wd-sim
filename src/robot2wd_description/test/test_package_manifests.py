@@ -11,8 +11,9 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 MANIFESTS = sorted(glob.glob(os.path.join(REPO, "src", "robot2wd_*", "package.xml")))
 
 
-def test_three_manifests_found():
-    assert len(MANIFESTS) == 3
+def test_all_manifests_found():
+    names = sorted(os.path.basename(os.path.dirname(p)) for p in MANIFESTS)
+    assert names == ["robot2wd_apps", "robot2wd_bringup", "robot2wd_description", "robot2wd_vision"]
 
 
 @pytest.mark.parametrize("path", MANIFESTS, ids=lambda p: os.path.basename(os.path.dirname(p)))
