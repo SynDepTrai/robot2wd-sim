@@ -34,7 +34,7 @@ source install/setup.bash
 [ -d "$TP/agent/uros/micro-ROS-Agent" ] || ros2 run micro_ros_setup create_agent_ws.sh src/third_party/agent
 ros2 run micro_ros_setup build_agent.sh
 
-colcon build --symlink-install
+colcon build --symlink-install --packages-select robot2wd_description robot2wd_bringup robot2wd_apps
 $SUDO install -m 644 "$WS/scripts/udev/99-robot2wd.rules" /etc/udev/rules.d/99-robot2wd.rules
 ($SUDO udevadm control --reload-rules && $SUDO udevadm trigger) || echo "udev chưa nạp lại được (bình thường trong container)"
 echo "ROBOT_SETUP_OK"

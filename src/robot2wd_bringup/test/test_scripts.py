@@ -37,3 +37,11 @@ def test_udev_rules_name_pico_and_lidar_adapter():
     assert 'ATTRS{idVendor}=="2e8a"' in text and "robot2wd_pico" in text          # Raspberry Pi Pico
     assert 'ATTRS{idVendor}=="10c4"' in text and 'ATTRS{idProduct}=="ea60"' in text  # CP2102 của bộ chuyển A1M8
     assert "robot2wd_lidar" in text
+
+
+def test_robot_setup_does_not_rebuild_third_party_with_symlinks():
+    """colcon báo 'existing path cannot be removed' khi build --symlink-install đè lên micro_ros_msgs đã build thường."""
+    text = open(os.path.join(REPO, "scripts", "setup_robot.sh"), encoding="utf-8").read()
+    for line in text.splitlines():
+        if line.strip().startswith("colcon build") and "--symlink-install" in line:
+            assert "--packages-select robot2wd_description robot2wd_bringup robot2wd_apps" in line, line
