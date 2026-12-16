@@ -12,9 +12,12 @@ chỉ có file cấu hình `robot2wd_pico_config.h` để chép vào linorobot2_
 - Firmware mở `Serial` ở 921600 baud; `real.launch.py` chạy micro-ROS agent với `--baudrate 921600`.
 - Robot dừng nếu không nhận `/cmd_vel` trong 200 ms.
 
-**Chưa kiểm chứng:** chưa build file cấu hình này (sandbox không tải được toolchain PlatformIO); chỉ chạy qua bộ
-tiền xử lý C và test `src/robot2wd_description/test/test_firmware_config.py` (khớp kích thước bánh, không trùng chân,
-encoder dùng 2 chân liền nhau).
+**Đã build:** firmware và các công cụ `test_motors`, `calibration`, `test_sensors` build thành công cho Pico với cấu hình này
+(linorobot2_hardware commit `3d18632`, PlatformIO 6.2, ngày 2026-12-16): RAM 19%, Flash 7%. CI trên GitHub build lại mỗi lần push.
+Cảnh báo duy nhất là cảnh báo cố ý về `COUNTS_PER_REV` chưa đo. Test `src/robot2wd_description/test/test_firmware_config.py`
+kiểm tra kích thước bánh, không trùng chân, encoder dùng 2 chân liền nhau.
+
+**Chưa kiểm chứng:** chạy trên Pico thật (nạp, encoder, motor, IMU).
 
 ## Sơ đồ nối dây
 
@@ -51,9 +54,10 @@ cp robot2wd-sim/firmware/robot2wd_pico_config.h linorobot2_hardware/config/custo
 ```
 
 ```bash
-cd linorobot2_hardware/firmware && pio run -e pico -t upload
+cd linorobot2_hardware/firmware && ROS_DISTRO=jazzy pio run -e pico -t upload
 ```
 
+`ROS_DISTRO=jazzy` là bắt buộc (`micro_ros_platformio` đọc biến này). Lần build đầu mất vài phút vì phải biên dịch micro-ROS.
 Lần nạp đầu: giữ nút BOOTSEL trên Pico khi cắm USB (Pico hiện như ổ đĩa `RPI-RP2`), rồi chạy lệnh upload.
 
 ## Hiệu chỉnh (bắt buộc trước khi chạy ROS)
@@ -61,7 +65,7 @@ Lần nạp đầu: giữ nút BOOTSEL trên Pico khi cắm USB (Pico hiện nh�
 1. **Chiều quay motor và encoder** (kê robot lên để bánh không chạm đất):
 
    ```bash
-   cd linorobot2_hardware/test_motors && pio run -e pico -t upload && pio device monitor -b 921600
+   cd linorobot2_hardware/test_motors && ROS_DISTRO=jazzy pio run -e pico -t upload && pio device monitor -b 921600
    ```
 
    Mỗi motor phải quay **tiến** trước và encoder phải đếm **dương** khi tiến. Sai chiều motor thì đổi `MOTORx_INV`;
@@ -70,7 +74,7 @@ Lần nạp đầu: giữ nút BOOTSEL trên Pico khi cắm USB (Pico hiện nh�
    (11 xung Hall × tỉ số hộp số ~150 × 4). Đo đúng bằng công cụ calibration:
 
    ```bash
-   cd linorobot2_hardware/calibration && pio run -e pico -t upload && pio device monitor -b 921600
+   cd linorobot2_hardware/calibration && ROS_DISTRO=jazzy pio run -e pico -t upload && pio device monitor -b 921600
    ```
 
    Gõ `sample`, đọc số xung từng bánh, điền vào `COUNTS_PER_REV1/2`, đặt `COUNTS_PER_REV_CALIBRATED 1` rồi nạp lại firmware.

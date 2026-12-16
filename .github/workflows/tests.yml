@@ -31,3 +31,25 @@ jobs:
           python3 -m pytest -m "not sim" -q
       - name: Kiểm tra cú pháp cấu hình firmware
         run: gcc -fsyntax-only -x c firmware/robot2wd_pico_config.h
+
+  firmware:
+    # Build linorobot2_hardware (commit đã thử) cho Pico với firmware/robot2wd_pico_config.h
+    runs-on: ubuntu-24.04
+    env:
+      ROS_DISTRO: jazzy
+      LINO_HW_REV: 3d18632
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cài PlatformIO
+        run: pip install platformio && pio settings set enable_telemetry no
+      - name: Lấy linorobot2_hardware
+        run: |
+          git clone -b jazzy https://github.com/linorobot/linorobot2_hardware.git lino_hw
+          git -C lino_hw checkout "$LINO_HW_REV"
+          cp firmware/robot2wd_pico_config.h lino_hw/config/custom/pico_config.h
+      - name: Build firmware và công cụ hiệu chỉnh
+        run: |
+          for d in firmware test_motors calibration; do (cd lino_hw/$d && pio run -e pico); done
