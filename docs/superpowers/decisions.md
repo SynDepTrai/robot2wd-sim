@@ -90,3 +90,17 @@ Build firmware, số xung encoder (`COUNTS_PER_REV`), chiều quay motor/encoder
 cho thấy `USE_GENERIC_2_IN_MOTOR_DRIVER` dùng 2 chân hướng + PWM vào ENA/ENB, tức là phải tháo jumper: checklist đúng.
 Cũng đã đối chiếu: topic `/odom/unfiltered`, `/imu/data` (MPU6050 tự bật `USE_FAKE_MAG`), `/cmd_vel`, baud 921600, và
 sllidar không nên đặt `scan_mode` cho A1 (đã sửa `real.launch.py`).
+
+## 5. Đợt chuẩn bị phần cứng (2026-12-16)
+
+Đối chiếu với mã nguồn linorobot2_hardware, linorobot2 (nhánh jazzy) và sllidar_ros2, rồi chạy thật `scripts/setup_robot.sh`:
+- `real.launch.py` đặt `scan_mode: Sensitivity` cho A1M8: chế độ không có trong danh sách của thiết bị thì `sllidar_node` dừng quét.
+  Đã bỏ (launch A1 chính thức cũng không truyền), dùng chế độ quét điển hình.
+- Baud micro-ROS agent 115200 → 921600 cho khớp `BAUDRATE` của firmware và launch của linorobot2.
+- EKF thêm ràng buộc vy = 0 như `linorobot2_base/config/ekf.yaml`.
+- `package.xml` khai báo khoá rosdep không tồn tại `ament_python`, làm rosdep (và `create_agent_ws.sh`) dừng. Đã bỏ.
+- `setup_robot.sh` bản đầu build lại cả workspace với `--symlink-install`, xung đột với `micro_ros_msgs` đã build thường. Đã giới hạn ở 3 package robot2wd.
+- Cấu hình Pico mẫu của linorobot2 có chân trùng (GP6 vừa là encoder 1 vừa là IN_A motor 2); cấu hình của robot2wd gán chân riêng và có test.
+- Kết quả chạy thử `real.launch.py` không có phần cứng: đủ 5 node khởi động; `micro_ros_agent` chờ cổng Pico;
+  `sllidar_node` **thoát** khi không có LiDAR (không tự khởi động lại). Nếu cắm LiDAR sau khi launch thì phải launch lại.
+- Chưa build được firmware (sandbox không tải được toolchain PlatformIO): chỉ kiểm tra bằng bộ tiền xử lý C và test.

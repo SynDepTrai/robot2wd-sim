@@ -22,4 +22,7 @@ def test_rviz_starts_with_the_config():
                        env={**os.environ, "LIBGL_ALWAYS_SOFTWARE": "1"})
     out = r.stdout + r.stderr
     assert "process has died" not in out, out[-800:]
-    assert "Failed to load" not in out and "Could not find" not in out, out[-800:]
+    # "Failed to load plugins. Retrying..." là log INFO của panel Nav2 khi Nav2 chưa chạy: bình thường.
+    errors = [l for l in out.splitlines() if "[rviz2-1]" in l and "[ERROR]" in l]
+    assert not errors, errors[:5]
+    assert "rviz2" in out and r.returncode == 124, (r.returncode, out[-400:])  # vẫn chạy tới khi timeout dừng nó

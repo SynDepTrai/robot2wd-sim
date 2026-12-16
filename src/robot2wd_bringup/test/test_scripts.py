@@ -26,10 +26,11 @@ def test_explore_script_ends_clearly_when_sim_is_not_running(tmp_path):
 def test_robot_setup_installs_what_real_launch_needs_and_no_simulator():
     """real.launch.py cần micro_ros_agent và sllidar_ros2 (Jazzy không có gói apt) nhưng không cần Gazebo trên Pi."""
     text = open(os.path.join(REPO, "scripts", "setup_robot.sh"), encoding="utf-8").read()
+    code = "\n".join(l.split("#")[0] for l in text.splitlines())  # bỏ chú thích (có giải thích vì sao không cài Gazebo)
     for needed in ("micro_ros_setup", "create_agent_ws.sh", "build_agent.sh", "sllidar_ros2", "99-robot2wd.rules"):
-        assert needed in text, needed
+        assert needed in code, needed
     for banned in ("ros-gz", "gz-", "gazebo", "xvfb"):
-        assert banned not in text.lower(), banned
+        assert banned not in code.lower(), banned
 
 
 def test_udev_rules_name_pico_and_lidar_adapter():
