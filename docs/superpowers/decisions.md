@@ -104,3 +104,13 @@ sllidar không nên đặt `scan_mode` cho A1 (đã sửa `real.launch.py`).
 - Kết quả chạy thử `real.launch.py` không có phần cứng: đủ 5 node khởi động; `micro_ros_agent` chờ cổng Pico;
   `sllidar_node` **thoát** khi không có LiDAR (không tự khởi động lại). Nếu cắm LiDAR sau khi launch thì phải launch lại.
 - Chưa build được firmware (sandbox không tải được toolchain PlatformIO): chỉ kiểm tra bằng bộ tiền xử lý C và test.
+
+## 6. Firmware, số liệu, CI (2026-12-16)
+
+- Firmware linorobot2_hardware (commit `3d18632`) cùng `test_motors`, `calibration`, `test_sensors` build thành công cho Pico với
+  `firmware/robot2wd_pico_config.h`. Cần mở registry PlatformIO (`api.registry.platformio.org`, `api.registry.nm1.platformio.org`,
+  `dl.registry.platformio.org`): đã tạo môi trường riêng `robot2wd-sim` thay vì thêm vào môi trường Default.
+- Giả thuyết cũ "covariance IMU không được điền" **sai**: covariance có điền (2,5e-5). Nguyên nhân thật là EKF lấy trung bình
+  hai nguồn vận tốc góc có covariance xấp xỉ nhau nên giữ lại phần lớn bias encoder; kiểm chứng bằng biến thể `ekf_imu_yaw`.
+- Không đổi `ekf.yaml` mặc định cho robot thật, vì IMU mô phỏng không có gyro bias; khuyến nghị đo cả hai cấu hình trên robot thật.
+- CI GitHub Actions: test không cần Gazebo (`pytest -m "not sim"`) và build firmware Pico.

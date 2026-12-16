@@ -68,20 +68,22 @@ bash scripts/run_eval.sh ekf                             # EKF có IMU và khôn
 Vị trí thật lấy từ Gazebo (`/ground_truth/pose`), chỉ có trong mô phỏng. Nhiễu odometry của sim
 (`odom_noise`: 2% vận tốc dài, 3% vận tốc góc, thêm `odom_ang_bias` rad/s) được thêm vào vì odom gốc của Gazebo hoàn hảo.
 
-Kết quả mẫu sau khi sửa lỗi nhiễu odometry (nhiễu giờ nằm trong cả pose lẫn twist nên EKF thật sự nhận được).
-Số lần chạy rất ít, chỉ để kiểm tra pipeline, chưa đủ để kết luận thống kê:
+Chạy cả loạt (UMBmark 5 lần mỗi chiều, EKF 10 lần với 10 chuỗi nhiễu, Nav2 20 đích; khoảng 1 giờ) và sinh báo cáo:
 
-| Thí nghiệm | Cấu hình | Kết quả |
-|---|---|---|
-| UMBmark, cạnh 1,5 m, 2 lần mỗi chiều | `odom_ang_bias` 0,01 rad/s | ngược chiều kim đồng hồ: sai số điểm cuối 0,09 và 0,10 m, lệch hướng +0,09 rad; cùng chiều: 0,15 và 0,16 m, lệch hướng −0,15 rad |
-| EKF có/không IMU, 1 lần chạy | `odom_ang_bias` 0,02 rad/s | sai số hướng 0,45 rad (có IMU) so với 0,68 rad (không IMU); vị trí 0,40 m so với 0,60 m |
-| Nav2, 5 đích ngẫu nhiên (seed 0) | mặc định | 5/5 thành công; sai số vị trí thật trung bình 0,093 m, lớn nhất 0,130 m |
+```bash
+bash scripts/run_eval_batch.sh
+```
 
-Lưu ý khi đọc các số trên:
-- IMU giúp giảm sai số hướng nhưng chưa nhiều như kỳ vọng. Chưa điều tra nguyên nhân; một nghi vấn là cầu nối Gazebo không điền
-  covariance cho IMU nên EKF khó cân đối độ tin cậy giữa IMU và encoder.
-- Robot lái theo ước lượng của EKF **không có IMU** trong thí nghiệm EKF, nên hình vuông thật bị lệch theo nguồn kém nhất.
-- UMBmark có sai số khác nhau giữa hai chiều (0,09 so với 0,15 m), đúng với đặc trưng sai số hệ thống kiểu UMBmark; cần nhiều lần chạy hơn để tách các loại sai số.
+Kết quả mới nhất: `docs/results/report.md` (bảng, biểu đồ) và phân tích ở `docs/results/README.md`. Tóm tắt:
+
+| Thí nghiệm | Kết quả |
+|---|---|
+| Nav2, 20 đích ngẫu nhiên | 20/20 thành công; sai số vị trí thật 0,074 ± 0,031 m |
+| UMBmark, cạnh 1,5 m (`odom_ang_bias` 0,01) | 0,094 m (ngược chiều kim đồng hồ) và 0,153 m (cùng chiều): dấu hiệu sai số hệ thống |
+| EKF, sai số hướng cuối (`odom_ang_bias` 0,02) | không IMU 0,687 rad; encoder + IMU 0,454 rad; vận tốc góc chỉ từ IMU 0,008 rad |
+
+Fuse cả encoder và IMU cho vận tốc góc vẫn giữ lại khoảng 2/3 bias của encoder, vì EKF cân theo covariance mà covariance không mô
+tả bias. IMU mô phỏng không có bias nên kết quả "chỉ từ IMU" là lạc quan; xem khuyến nghị đo trên robot thật trong `docs/results/README.md`.
 
 ## 4. Chạy trên robot thật
 
