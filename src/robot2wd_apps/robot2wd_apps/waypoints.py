@@ -28,19 +28,31 @@ def _number(entry, key, default=None):
     return float(value)
 
 
+ALLOWED_KEYS = {"name", "x", "y", "yaw"}
+
+
 def load_waypoints(path: str) -> list[Waypoint]:
     try:
         with open(path, encoding="utf-8") as f:
             data = yaml.safe_load(f)
     except FileNotFoundError:
         raise WaypointError(f"không tìm thấy file waypoint: {path}") from None
-    entries = (data or {}).get("waypoints") if isinstance(data, dict) else None
+    except OSError as e:
+        raise WaypointError(f"không đọc được file waypoint {path}: {e.strerror}") from None
+    except yaml.YAMLError as e:
+        raise WaypointError(f"file waypoint không phải YAML hợp lệ ({path}): {e}") from None
+    entries = data.get("waypoints") if isinstance(data, dict) else None
+    if entries is not None and not isinstance(entries, list):
+        raise WaypointError(f"'waypoints' phải là danh sách, nhận {type(entries).__name__}: {path}")
     if not entries:
         raise WaypointError(f"danh sách waypoint trống: {path}")
     result, seen = [], set()
     for entry in entries:
         if not isinstance(entry, dict) or "name" not in entry:
             raise WaypointError(f"waypoint thiếu trường 'name': {entry!r}")
+        unknown = set(entry) - ALLOWED_KEYS
+        if unknown:
+            raise WaypointError(f"waypoint {entry['name']!r} có khoá lạ {sorted(unknown)} (chỉ dùng name, x, y, yaw)")
         name = str(entry["name"])
         if name in seen:
             raise WaypointError(f"tên waypoint trùng: {name!r}")

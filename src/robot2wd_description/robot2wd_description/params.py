@@ -18,6 +18,8 @@ class RobotParams:
     chassis_cg_x: float
     chassis_mass: float
     lidar_height: float
+    lidar_x: float
+    lidar_yaw: float
     lidar_range_min: float
     lidar_range_max: float
     lidar_hz: float

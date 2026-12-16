@@ -59,3 +59,24 @@ def test_nan_coordinate_raises(tmp_path):
 def test_missing_file_raises():
     with pytest.raises(WaypointError, match="không tìm thấy"):
         load_waypoints("/nonexistent/wp.yaml")
+
+
+def test_invalid_yaml_raises_waypoint_error(tmp_path):
+    with pytest.raises(WaypointError, match="YAML"):
+        load_waypoints(_write(tmp_path, "waypoints:\n  - {name: a, x: 1, y: [\n"))
+
+
+def test_waypoints_not_a_list_raises(tmp_path):
+    with pytest.raises(WaypointError, match="danh sách"):
+        load_waypoints(_write(tmp_path, "waypoints: 5\n"))
+
+
+def test_directory_path_raises(tmp_path):
+    with pytest.raises(WaypointError, match="không đọc được"):
+        load_waypoints(str(tmp_path))
+
+
+def test_unknown_key_is_rejected_instead_of_silently_defaulting(tmp_path):
+    """Gõ nhầm 'yew' thay cho 'yaw' từng bị bỏ qua âm thầm và yaw thành 0."""
+    with pytest.raises(WaypointError, match="yew"):
+        load_waypoints(_write(tmp_path, "waypoints:\n  - {name: a, x: 1, y: 1, yew: 1.57}\n"))

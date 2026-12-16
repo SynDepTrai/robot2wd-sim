@@ -37,17 +37,20 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("mode", default_value="slam", description="slam: xây map | nav: AMCL + Nav2"),
         DeclareLaunchArgument("serial_port", default_value="/dev/ttyACM0", description="cổng USB của Pico"),
+        DeclareLaunchArgument("micro_ros_baudrate", default_value="921600",
+                              description="baud của micro-ROS agent (khớp BAUDRATE trong firmware linorobot2_hardware)"),
         DeclareLaunchArgument("lidar_port", default_value="/dev/ttyUSB0", description="cổng USB của RPLIDAR A1M8"),
         DeclareLaunchArgument("map", default_value="", description="file map .yaml (bắt buộc khi mode:=nav)"),
         DeclareLaunchArgument("use_sim_time", default_value="false"),
         OpaqueFunction(function=_check_mode),
 
         Node(package="micro_ros_agent", executable="micro_ros_agent", name="micro_ros_agent", output="screen",
-             arguments=["serial", "--dev", LaunchConfiguration("serial_port"), "-b", "115200"]),
+             arguments=["serial", "--dev", LaunchConfiguration("serial_port"),
+                        "--baudrate", LaunchConfiguration("micro_ros_baudrate")]),
         Node(package="sllidar_ros2", executable="sllidar_node", name="sllidar_node", output="screen",
              parameters=[{"channel_type": "serial", "serial_port": LaunchConfiguration("lidar_port"),
                           "serial_baudrate": 115200, "frame_id": "laser", "inverted": False,
-                          "angle_compensate": True, "scan_mode": "Sensitivity"}]),
+                          "angle_compensate": True}]),  # như sllidar_a1_launch.py: không đặt chế độ quét, dùng chế độ điển hình
         Node(package="robot_state_publisher", executable="robot_state_publisher", output="screen",
              parameters=[{"robot_description": robot_description, "use_sim_time": use_sim_time}]),
 

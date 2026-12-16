@@ -9,9 +9,11 @@ EXPLORE = os.path.join(REPO, "src", "robot2wd_bringup", "scripts", "explore_and_
 
 def test_setup_script_is_not_hard_coded_to_amd64():
     """I6 (review): README nói chạy được trên Pi 4; apt bỏ qua nguồn arch=amd64 trên arm64."""
-    text = open(os.path.join(REPO, "scripts", "setup_sim_env.sh"), encoding="utf-8").read()
-    assert "arch=amd64" not in text
-    assert "dpkg --print-architecture" in text
+    for name in ("setup_sim_env.sh", "setup_robot.sh", "ros_apt_repo.sh"):
+        assert "arch=amd64" not in open(os.path.join(REPO, "scripts", name), encoding="utf-8").read(), name
+    assert "dpkg --print-architecture" in open(os.path.join(REPO, "scripts", "ros_apt_repo.sh"), encoding="utf-8").read()
+    for name in ("setup_sim_env.sh", "setup_robot.sh"):
+        assert "add_ros_apt_repo" in open(os.path.join(REPO, "scripts", name), encoding="utf-8").read(), name
 
 
 def test_explore_script_ends_clearly_when_sim_is_not_running(tmp_path):
@@ -19,3 +21,19 @@ def test_explore_script_ends_clearly_when_sim_is_not_running(tmp_path):
     r = subprocess.run([sys.executable, EXPLORE, "--out", str(tmp_path / "m"), "--ready-timeout", "3"],
                        capture_output=True, text=True, timeout=40)
     assert r.returncode == 1 and "LỖI" in r.stderr, r.stderr[-300:]
+
+
+def test_robot_setup_installs_what_real_launch_needs_and_no_simulator():
+    """real.launch.py cần micro_ros_agent và sllidar_ros2 (Jazzy không có gói apt) nhưng không cần Gazebo trên Pi."""
+    text = open(os.path.join(REPO, "scripts", "setup_robot.sh"), encoding="utf-8").read()
+    for needed in ("micro_ros_setup", "create_agent_ws.sh", "build_agent.sh", "sllidar_ros2", "99-robot2wd.rules"):
+        assert needed in text, needed
+    for banned in ("ros-gz", "gz-", "gazebo", "xvfb"):
+        assert banned not in text.lower(), banned
+
+
+def test_udev_rules_name_pico_and_lidar_adapter():
+    text = open(os.path.join(REPO, "scripts", "udev", "99-robot2wd.rules"), encoding="utf-8").read()
+    assert 'ATTRS{idVendor}=="2e8a"' in text and "robot2wd_pico" in text          # Raspberry Pi Pico
+    assert 'ATTRS{idVendor}=="10c4"' in text and 'ATTRS{idProduct}=="ea60"' in text  # CP2102 của bộ chuyển A1M8
+    assert "robot2wd_lidar" in text

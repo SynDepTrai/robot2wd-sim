@@ -1,0 +1,6 @@
+# Tên cổng cố định cho robot2wd (cài bằng scripts/setup_robot.sh):
+#   /dev/robot2wd_pico  : Raspberry Pi Pico chạy firmware micro-ROS (USB CDC, vendor 2e8a)
+#   /dev/robot2wd_lidar : bộ chuyển USB-UART CP2102 của RPLIDAR A1M8 (10c4:ea60)
+# MODE 0666 để user thường mở được cổng mà không cần nhóm dialout.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", SYMLINK+="robot2wd_pico", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="robot2wd_lidar", MODE="0666"

@@ -39,3 +39,16 @@ def test_real_launch_rejects_unknown_mode():
     assert r.returncode != 0
     assert "mode phải là" in out
     assert "process started" not in out  # chưa node nào được khởi động
+
+
+def test_lidar_uses_the_devices_typical_scan_mode():
+    """sllidar_node dừng quét nếu scan_mode không có trong danh sách của thiết bị; launch A1 chính thức không truyền scan_mode."""
+    text = open(LAUNCH, encoding="utf-8").read()
+    assert "Sensitivity" not in text and '"scan_mode"' not in text
+
+
+def test_micro_ros_agent_baud_matches_firmware():
+    """linorobot2_hardware: Serial.begin(921600); linorobot2 chạy agent với --baudrate 921600."""
+    _, out = _show_args()
+    assert re.search(r"'micro_ros_baudrate':.*?\(default: '921600'\)", out, re.S), out
+    assert "--baudrate" in open(LAUNCH, encoding="utf-8").read()

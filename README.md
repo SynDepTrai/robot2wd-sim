@@ -85,15 +85,27 @@ Lưu ý khi đọc các số trên:
 
 ## 4. Chạy trên robot thật
 
+Làm theo **`docs/bringup.md`** (từng bước, có cách kiểm tra). Tóm tắt:
+
 ```bash
-ros2 launch robot2wd_bringup real.launch.py mode:=slam serial_port:=/dev/ttyACM0 lidar_port:=/dev/ttyUSB0
-ros2 launch robot2wd_bringup real.launch.py mode:=nav map:=/home/pi/maps/room.yaml
+bash scripts/setup_robot.sh
 ```
 
-Cần trên Pi: `micro_ros_agent`, `sllidar_ros2` (đặt `LINOROBOT2_LASER_SENSOR=a1`; theo checklist BOM, `install.bash` nhánh
-jazzy clone `sllidar_ros2` ra ngoài `src/`, phải chuyển vào `src/sllidar_ros2` trước `colcon build`).
-Firmware Pico (linorobot2_hardware) phải phát `/odom/unfiltered` và `/imu/data`, nhận `/cmd_vel`.
-Launch thật không chứa node mô phỏng nào (không có `odom_noise`, không có cầu nối Gazebo).
+Script này chạy trên Pi 4: cài ROS 2 Jazzy không kèm Gazebo, build `micro_ros_agent` và `sllidar_ros2` từ mã nguồn
+(Jazzy chưa có gói apt cho hai gói này) vào `src/third_party/`, cài luật udev cho `/dev/robot2wd_pico` và `/dev/robot2wd_lidar`.
+Firmware Pico: `firmware/README.md` (cấu hình `firmware/robot2wd_pico_config.h` cho linorobot2_hardware, sơ đồ chân, hiệu chỉnh).
+
+```bash
+ros2 launch robot2wd_bringup real.launch.py mode:=slam serial_port:=/dev/robot2wd_pico lidar_port:=/dev/robot2wd_lidar
+```
+
+```bash
+ros2 launch robot2wd_bringup real.launch.py mode:=nav map:=$HOME/maps/phong.yaml serial_port:=/dev/robot2wd_pico lidar_port:=/dev/robot2wd_lidar
+```
+
+Đã đối chiếu với mã nguồn linorobot2_hardware và sllidar_ros2: firmware phát `/odom/unfiltered` và `/imu/data`
+(MPU6050 không có từ kế nên không cần bộ lọc Madgwick), nhận `/cmd_vel`, serial 921600 baud; sllidar chạy chế độ quét điển hình
+của A1M8 như launch A1 chính thức. Launch thật không chứa node mô phỏng nào.
 
 ## 5. Giả định cần đo lại trên robot thật
 
@@ -108,6 +120,8 @@ và `test_params_consistency.py` sẽ báo lỗi nếu hai bên lệch nhau.
 | Tốc độ tối đa | 0,14 m/s, 1,0 rad/s | 50 rpm × π × 0,065 = 0,17 m/s lý thuyết, trừ sụt áp L298N |
 | Khung | 0,25 × 0,20 m, cao 0,09 m | mica 20×25 cm, 2 tầng cách 50 mm |
 | Độ cao LiDAR | 0,12 m | **giả định** |
+| Vị trí và góc lắp LiDAR (`lidar_x`, `lidar_yaw`) | 0 m, 0 rad | **giả định**; nếu vật trước robot hiện ra phía sau trên RViz thì đặt `lidar_yaw: 3.14159` |
+| Số xung encoder/vòng bánh | 6600 | **giả định** trong `firmware/robot2wd_pico_config.h`; phải đo bằng công cụ calibration |
 | Trọng tâm lệch trước trục bánh | 0,04 m | **giả định**; bản đầu để trọng tâm ngay trục bánh thì sim bị ngửa ra sau khi phanh |
 | Nhiễu IMU | 0,005 rad/s, 0,05 m/s² | **giả định** (MPU6050 giá rẻ) |
 
@@ -116,15 +130,16 @@ và LiDAR bị nghiêng.
 
 ## 6. Điểm cần kiểm tra khi làm firmware
 
-- **Cấu hình L298N** trong checklist BOM có điểm mâu thuẫn: vừa chọn `USE_GENERIC_2_IN_MOTOR_DRIVER`, vừa yêu cầu tháo jumper
-  ENA/ENB và gán 6 chân GPIO. Đọc README của `linorobot2_hardware` để chọn đúng chế độ trước khi đấu dây.
+- **L298N** dùng `USE_GENERIC_2_IN_MOTOR_DRIVER`: theo mã nguồn linorobot2_hardware, chế độ này nối 2 chân hướng vào IN1/IN2
+  và chân PWM vào ENA/ENB, nên **phải tháo jumper ENA/ENB**, mỗi motor 3 chân GPIO. Checklist trong BOM là đúng.
 - Encoder 5 V phải qua TXS0108E (nối OE lên VA = 3,3 V); kiểm tra thứ tự 6 dây GM25-370 trước khi cấp 12 V.
+- Chi tiết và sơ đồ chân: `firmware/README.md`.
 
 ## 7. Chạy test
 
 ```bash
 source scripts/env.sh && source install/setup.bash
-python3 -m pytest src -q -p no:cacheprovider      # ~7 phút (có test SLAM và Nav2 chạy trong Gazebo)
+python3 -m pytest      # ~11 phút (có test SLAM và Nav2 chạy trong Gazebo); pytest.ini chỉ chọn test của robot2wd
 python3 -m pytest src/robot2wd_apps/test src/robot2wd_description/test -q   # nhanh, không cần sim
 ```
 

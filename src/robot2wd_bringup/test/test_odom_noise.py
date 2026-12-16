@@ -67,3 +67,13 @@ def test_published_twist_is_noisy_when_noise_enabled():
     odo = NoisyOdometry(lin_noise=0.05, ang_noise=0.0, ang_bias=0.0, rng=random.Random(2))
     vals = {round(noisy_message(odo, src, dt=0.1).twist.twist.linear.x, 6) for _ in range(20)}
     assert len(vals) > 10 and all(abs(v - 0.1) < 0.03 for v in vals)
+
+
+def test_lateral_velocity_is_reported_as_known_zero():
+    """vy của robot vi sai luôn 0: covariance nhỏ như TWIST_COV của firmware, để EKF dùng được ràng buộc này."""
+    from nav_msgs.msg import Odometry
+    from robot2wd_bringup.odom_noise import noisy_message
+
+    out = noisy_message(NoisyOdometry(0.0, 0.0, 0.0), Odometry(), dt=0.1)
+    assert out.twist.twist.linear.y == 0.0
+    assert 0 < out.twist.covariance[7] <= 1e-3

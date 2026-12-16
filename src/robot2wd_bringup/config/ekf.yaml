@@ -1,4 +1,4 @@
-# Dung hợp encoder (vx, vyaw) + IMU (vyaw) -> /odom, TF odom->base_footprint.
+# Dung hợp encoder (vx, vy = 0, vyaw) + IMU (vyaw), như linorobot2_base/config/ekf.yaml -> /odom, TF odom->base_footprint.
 ekf_filter_node:
   ros__parameters:
     frequency: 30.0
@@ -10,7 +10,7 @@ ekf_filter_node:
     world_frame: odom
     odom0: /odom/unfiltered
     #               x      y      z      r      p      yaw    vx    vy     vz     vr     vp     vyaw   ax     ay     az
-    odom0_config: [false, false, false, false, false, false, true, false, false, false, false, true,  false, false, false]
+    odom0_config: [false, false, false, false, false, false, true, true,  false, false, false, true,  false, false, false]
     odom0_differential: false
     imu0: /imu/data
     imu0_config:  [false, false, false, false, false, false, false, false, false, false, false, true,  false, false, false]

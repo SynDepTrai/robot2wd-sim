@@ -13,6 +13,9 @@ robot2wd:
   chassis_cg_x: 0.04      # m, trọng tâm lệch về phía bánh mắt trâu so với trục bánh. ASSUMPTION: đặt pin/Pi lệch trước để robot không ngửa khi phanh
   chassis_mass: 1.6       # kg. ASSUMPTION: pin 3S ~0,2 + Pi + động cơ + khung
   lidar_height: 0.12      # m trên mặt đất. ASSUMPTION: tầng 2 + đế LiDAR
+  lidar_x: 0.0            # m, phía trước trục bánh. ASSUMPTION: LiDAR đặt giữa tầng 2
+  lidar_yaw: 0.0          # rad. ASSUMPTION: hướng 0° của A1M8 trùng phía trước robot. Đặt vật trước robot rồi xem /scan
+                          # trên RViz: nếu vật hiện phía sau thì đổi thành 3.14159 (linorobot2 cũng mặc định 0)
   lidar_range_min: 0.15   # m. RPLIDAR A1M8 datasheet
   lidar_range_max: 12.0   # m. RPLIDAR A1M8 datasheet
   lidar_hz: 5.5           # Hz. RPLIDAR A1M8 datasheet (điển hình)

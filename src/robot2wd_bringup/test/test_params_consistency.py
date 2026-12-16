@@ -69,3 +69,13 @@ def test_explore_script_reads_speed_limit_from_robot_params(p):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.MAX_V == p.max_linear
+
+
+def test_ekf_uses_zero_lateral_velocity_constraint_like_linorobot2():
+    """Robot vi sai không trượt ngang: fuse vy (= 0) từ odom như linorobot2_base/config/ekf.yaml."""
+    share = get_package_share_directory("robot2wd_bringup")
+    ekf = yaml.safe_load(open(os.path.join(share, "config", "ekf.yaml")))["ekf_filter_node"]["ros__parameters"]
+    cmp = yaml.safe_load(open(os.path.join(share, "config", "ekf_compare.yaml")))
+    for cfg in (ekf, cmp["ekf_with_imu"]["ros__parameters"], cmp["ekf_no_imu"]["ros__parameters"]):
+        c = cfg["odom0_config"]
+        assert c[6] and c[7] and c[11], "phải fuse vx, vy, vyaw từ odom"

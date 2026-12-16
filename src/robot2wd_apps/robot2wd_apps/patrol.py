@@ -59,6 +59,8 @@ def main(argv=None) -> int:
 
     from rcl_interfaces.msg import ParameterDescriptor
 
+    from robot2wd_apps.eval_common import time_limit
+
     rclpy.init(args=argv)
     nav = BasicNavigator()
     try:
@@ -67,6 +69,7 @@ def main(argv=None) -> int:
         nav.declare_parameter("waypoints", "")
         nav.declare_parameter("loops", 1, free)
         nav.declare_parameter("goal_timeout", 150.0, free)
+        nav.declare_parameter("nav2_timeout", 300.0, free)
         path = nav.get_parameter("waypoints").value
         if not path:
             print("LỖI: thiếu tham số -p waypoints:=<file.yaml>", file=sys.stderr)
@@ -75,10 +78,16 @@ def main(argv=None) -> int:
             wps = load_waypoints(path)
             loops = _positive_int("loops", nav.get_parameter("loops").value)
             goal_timeout = _positive_float("goal_timeout", nav.get_parameter("goal_timeout").value)
+            nav2_timeout = _positive_float("nav2_timeout", nav.get_parameter("nav2_timeout").value)
         except (WaypointError, ValueError) as e:
             print(f"LỖI: {e}", file=sys.stderr)
             return 2
-        nav.waitUntilNav2Active()
+        try:
+            with time_limit(nav2_timeout, f"Nav2 chưa active sau {nav2_timeout:.0f}s (nav.launch.py đã chạy chưa?)"):
+                nav.waitUntilNav2Active()
+        except TimeoutError as e:
+            print(f"LỖI: {e}", file=sys.stderr)
+            return 1
         results = run_patrol(nav, wps, loops=loops, timeout_s=goal_timeout)
         done = sum(r.succeeded for r in results)
         print(f"PATROL_SUMMARY ok={done} failed={len(results) - done}")

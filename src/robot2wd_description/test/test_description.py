@@ -49,3 +49,13 @@ def test_wheel_joint_separation_equals_track():
             xyz = [float(v) for v in j.find("origin").get("xyz").split()]
             ys[j.get("name")] = xyz[1]
     assert math.isclose(ys["left_wheel_joint"] - ys["right_wheel_joint"], p.track, abs_tol=1e-9)
+
+
+def test_laser_mount_follows_params():
+    """Hướng 0° của A1M8 phụ thuộc cách lắp: lidar_yaw (rad) và lidar_x (m) phải đi thẳng vào joint của laser."""
+    p = load_params(YAML)
+    joint = next(j for j in _urdf_root().findall("joint") if j.get("name") == "laser_joint")
+    xyz = [float(v) for v in joint.find("origin").get("xyz").split()]
+    rpy = [float(v) for v in joint.find("origin").get("rpy", "0 0 0").split()]
+    assert math.isclose(xyz[0], p.lidar_x) and math.isclose(rpy[2], p.lidar_yaw)
+    assert math.isclose(xyz[2] + p.wheel_diameter / 2, p.lidar_height)

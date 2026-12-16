@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 results/
+
+# mã nguồn bên thứ ba do scripts/setup_robot.sh tải về
+src/third_party/

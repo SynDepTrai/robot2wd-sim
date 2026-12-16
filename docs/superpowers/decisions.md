@@ -84,5 +84,9 @@ sửa, mỗi lỗi có test thất bại trước:
 
 ## 4. Chưa kiểm chứng (cần phần cứng)
 
-Firmware Pico và cấu hình L298N (checklist BOM có điểm mâu thuẫn giữa `USE_GENERIC_2_IN_MOTOR_DRIVER` và việc tháo jumper ENA/ENB),
-thông số `sllidar_ros2` cho A1M8, baud micro-ROS, topic `/imu/data` của firmware, hướng 0° của LiDAR, các giả định trong bảng README mục 5.
+Build firmware, số xung encoder (`COUNTS_PER_REV`), chiều quay motor/encoder, chiều trục IMU, hướng 0° của LiDAR, các giả định trong bảng README mục 5.
+
+**Sửa nhận định sai trước đây:** tài liệu từng ghi checklist BOM "mâu thuẫn" về L298N. Đọc mã nguồn linorobot2_hardware (nhánh jazzy)
+cho thấy `USE_GENERIC_2_IN_MOTOR_DRIVER` dùng 2 chân hướng + PWM vào ENA/ENB, tức là phải tháo jumper: checklist đúng.
+Cũng đã đối chiếu: topic `/odom/unfiltered`, `/imu/data` (MPU6050 tự bật `USE_FAKE_MAG`), `/cmd_vel`, baud 921600, và
+sllidar không nên đặt `scan_mode` cho A1 (đã sửa `real.launch.py`).

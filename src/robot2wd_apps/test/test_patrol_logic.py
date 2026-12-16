@@ -109,3 +109,9 @@ def test_cli_rejects_non_positive_loops_before_waiting_for_nav2(tmp_path):
 def test_cli_rejects_non_positive_goal_timeout(tmp_path):
     r = _cli(tmp_path, "waypoints:\n  - {name: a, x: 1, y: 1}\n", "goal_timeout:=0")
     assert r.returncode == 2 and "goal_timeout" in r.stderr, r.stderr[-400:]
+
+
+def test_cli_gives_up_clearly_when_nav2_is_not_running(tmp_path):
+    """Trước đây patrol chờ waitUntilNav2Active() vô hạn khi Nav2 chưa chạy."""
+    r = _cli(tmp_path, "waypoints:\n  - {name: a, x: 1, y: 1}\n", "nav2_timeout:=3")
+    assert r.returncode == 1 and "Nav2" in r.stderr, (r.returncode, r.stderr[-300:])

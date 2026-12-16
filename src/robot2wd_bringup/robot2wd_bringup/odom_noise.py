@@ -57,7 +57,8 @@ def noisy_message(odo: "NoisyOdometry", msg: Odometry, dt: float) -> Odometry:
     out.pose.pose.orientation.z, out.pose.pose.orientation.w = math.sin(pose.yaw / 2), math.cos(pose.yaw / 2)
     out.twist.twist.linear.x, out.twist.twist.angular.z = nv, nw
     out.twist.covariance[0], out.twist.covariance[35] = cov["vx"], cov["wz"]
-    for i in (7, 14, 21, 28):  # y, z, roll, pitch: không đo, phương sai lớn
+    out.twist.covariance[7] = 1e-3  # vy luôn 0 với robot vi sai (firmware: TWIST_COV 0.001)
+    for i in (14, 21, 28):  # z, roll, pitch: không đo, phương sai lớn
         out.twist.covariance[i] = 1e3
     out.pose.covariance[0] = out.pose.covariance[7] = 1e-2
     out.pose.covariance[35] = 3e-2
