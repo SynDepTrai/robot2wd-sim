@@ -109,6 +109,8 @@ ros2 launch robot2wd_bringup real.launch.py mode:=slam serial_port:=/dev/robot2w
 ros2 launch robot2wd_bringup real.launch.py mode:=nav map:=$HOME/maps/phong.yaml serial_port:=/dev/robot2wd_pico lidar_port:=/dev/robot2wd_lidar
 ```
 
+Tự chạy khi bật Pi (dịch vụ systemd, cấu hình ở `/etc/default/robot2wd`): `bash scripts/install_autostart.sh --now`; xem `docs/bringup.md` mục 9.
+
 Đã đối chiếu với mã nguồn linorobot2_hardware và sllidar_ros2: firmware phát `/odom/unfiltered` và `/imu/data`
 (MPU6050 không có từ kế nên không cần bộ lọc Madgwick), nhận `/cmd_vel`, serial 921600 baud; sllidar chạy chế độ quét điển hình
 của A1M8 như launch A1 chính thức. Launch thật không chứa node mô phỏng nào.

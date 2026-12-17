@@ -120,6 +120,45 @@ ros2 topic echo /huskylens/detections
 
 Khai báo `tag: <ID>` cho các waypoint có dán tag; `patrol` sẽ xác nhận từng trạm.
 
+## 9. Tự khởi động khi bật Pi (cho buổi demo)
+
+Sau khi các bước trên chạy ổn bằng tay:
+
+```bash
+bash scripts/install_autostart.sh --now
+```
+
+Lệnh này cài dịch vụ systemd `robot2wd`, tạo file cấu hình `/etc/default/robot2wd` (chạy lại lệnh cài không ghi đè file này),
+và chạy ngay. Từ lần bật Pi sau, robot tự chạy `real.launch.py`; micro-ROS agent tự chờ Pico, LiDAR tự khởi động lại nếu cắm muộn.
+
+Đổi chế độ: sửa `/etc/default/robot2wd` rồi `sudo systemctl restart robot2wd`. Ví dụ điều hướng trên bản đồ đã lưu:
+
+```
+MODE=nav
+MAP=/home/<user>/maps/phong.yaml
+HUSKYLENS=true
+```
+
+Xem log, dừng, gỡ:
+
+```bash
+journalctl -u robot2wd -f
+```
+
+```bash
+sudo systemctl stop robot2wd
+```
+
+```bash
+bash scripts/install_autostart.sh --uninstall
+```
+
+Lưu ý:
+- **Để robot đứng yên khi bật nguồn:** firmware hiệu chỉnh con quay MPU6050 ngay lúc Pico khởi động.
+- **Chế độ `nav`:** AMCL không tự đoán vị trí, nên mỗi lần bật vẫn phải đặt "2D Pose Estimate" trên RViz (Nav2 chờ tối đa 300 s).
+- `ROS_DOMAIN_ID` trong file cấu hình phải giống laptop chạy RViz.
+- Cấu hình sai (ví dụ `MODE=nav` mà `MAP` không tồn tại) thì dịch vụ dừng ngay, lý do ghi trong `journalctl`.
+
 ## Khi có sự cố
 
 Xem mục "Xử lý sự cố" trong `README.md`. Pico mất kết nối thì đèn LED nháy; rút cắm lại USB và chạy lại micro-ROS agent.

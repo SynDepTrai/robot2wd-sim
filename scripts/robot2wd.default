@@ -1,0 +1,7 @@
+# Cấu hình dịch vụ tự khởi động robot2wd (/etc/default/robot2wd). Sửa xong chạy: sudo systemctl restart robot2wd
+MODE=slam                       # slam: dựng bản đồ; nav: AMCL + Nav2 trên MAP
+MAP=                            # đường dẫn tuyệt đối tới file map .yaml, bắt buộc khi MODE=nav
+HUSKYLENS=false                 # true: chạy huskylens_node (docs/huskylens.md)
+SERIAL_PORT=/dev/robot2wd_pico  # tên cố định do luật udev đặt (scripts/udev/99-robot2wd.rules)
+LIDAR_PORT=/dev/robot2wd_lidar
+ROS_DOMAIN_ID=42                # phải giống laptop chạy RViz
