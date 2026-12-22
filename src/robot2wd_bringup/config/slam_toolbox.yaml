@@ -19,7 +19,7 @@ slam_toolbox:
     enable_interactive_mode: false
     use_scan_matching: true
     use_scan_barycenter: true
-    minimum_travel_distance: 0.1   # robot chậm 0,14 m/s: nhận scan thường xuyên hơn mặc định
+    minimum_travel_distance: 0.1   # robot chậm 0,25 m/s: nhận scan thường xuyên hơn mặc định
     minimum_travel_heading: 0.15
     scan_buffer_size: 10
     scan_buffer_maximum_scan_distance: 10.0

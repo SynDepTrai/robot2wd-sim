@@ -46,7 +46,7 @@ def test_geometry_matches_robot_params(cfg):
 def test_motor_limit_allows_the_navigation_speed(cfg):
     p = load_params(YAML)
     rpm = _num(cfg, "MOTOR_MAX_RPM") * _num(cfg, "MAX_RPM_RATIO")
-    assert _num(cfg, "MOTOR_MAX_RPM") == 50                      # GM25-370 50 rpm (BOM)
+    assert _num(cfg, "MOTOR_MAX_RPM") == 130                     # GA25-370 12 V 130 rpm (bảng phần cứng chuẩn)
     assert p.max_linear <= math.pi * p.wheel_diameter * rpm / 60  # Nav2 không đòi nhanh hơn firmware cho phép
 
 
@@ -67,7 +67,7 @@ def test_serial_baud_matches_real_launch_default(cfg):
 
 
 def test_encoder_counts_are_flagged_until_calibrated(cfg):
-    """Số xung/vòng của GM25-370 chưa đo: file phải cảnh báo khi build cho tới khi đo bằng công cụ calibration."""
+    """Số xung/vòng chưa chốt bằng công cụ calibration cho từng bánh thì file phải cảnh báo khi build."""
     text = open(HEADER, encoding="utf-8").read()
     assert "COUNTS_PER_REV_CALIBRATED" in cfg
     if cfg["COUNTS_PER_REV_CALIBRATED"] == "0":
@@ -78,3 +78,15 @@ def test_motor_limits_match_robot_params(cfg):
     """Mô phỏng (wheel_limiter) và firmware dùng cùng giới hạn vòng quay."""
     p = load_params(YAML)
     assert _num(cfg, "MOTOR_MAX_RPM") == p.motor_max_rpm and _num(cfg, "MAX_RPM_RATIO") == p.max_rpm_ratio
+
+
+def test_wiring_matches_the_tested_robot(cfg):
+    """Bảng phần cứng chuẩn 22/12/2026 (mạch thật đã chạy 15/15 lượt). Lưu ý ENB ở GP15, không phải GP13."""
+    expected = {"SDA_PIN": 0, "SCL_PIN": 1,
+                "MOTOR1_ENCODER_A": 2, "MOTOR1_ENCODER_B": 3, "MOTOR2_ENCODER_A": 4, "MOTOR2_ENCODER_B": 5,
+                "MOTOR1_PWM": 10, "MOTOR1_IN_A": 11, "MOTOR1_IN_B": 12,
+                "MOTOR2_IN_A": 13, "MOTOR2_IN_B": 14, "MOTOR2_PWM": 15,
+                "COUNTS_PER_REV1": 1980, "COUNTS_PER_REV2": 1980}
+    assert {k: int(cfg[k]) for k in expected} == expected
+    # khi tiến: bánh trái đếm âm, bánh phải đếm dương
+    assert cfg["MOTOR1_ENCODER_INV"] == "true" and cfg["MOTOR2_ENCODER_INV"] == "false"

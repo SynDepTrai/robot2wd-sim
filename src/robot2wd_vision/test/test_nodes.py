@@ -1,4 +1,4 @@
-"""Hai node ROS chạy trong cùng tiến trình: node thật với bus I2C giả, node mô phỏng với pose giả."""
+"""Hai node ROS chạy trong cùng tiến trình: node thật với đường truyền giả, node mô phỏng với pose giả."""
 import math
 import time
 
@@ -21,7 +21,7 @@ class ScriptedBus:
     """Trả OK cho knock và đổi thuật toán, sau đó mỗi lệnh request trả 1 tag ID 4 ở giữa ảnh."""
 
     def __init__(self):
-        self.written, self._data = [], bytearray()
+        self.written, self._data, self.closed = [], bytearray(), False
 
     def write(self, data):
         self.written.append(bytes(data))
@@ -33,7 +33,10 @@ class ScriptedBus:
 
     def read(self, n):
         chunk, self._data = bytes(self._data[:n]), self._data[n:]
-        return chunk + bytes(n - len(chunk))
+        return chunk
+
+    def close(self):
+        self.closed = True
 
 
 def _collect(node, topic, seconds):
@@ -48,7 +51,7 @@ def _collect(node, topic, seconds):
     return got
 
 
-def test_real_node_publishes_tags_read_over_i2c():
+def test_real_node_publishes_tags_read_from_the_device():
     from robot2wd_vision.huskylens_node import HuskyLensNode
     bus = ScriptedBus()
     node = HuskyLensNode(transport_factory=lambda: bus)
@@ -62,11 +65,28 @@ def test_real_node_survives_missing_device():
     from robot2wd_vision.huskylens_node import HuskyLensNode
 
     def no_device():
-        raise FileNotFoundError("/dev/i2c-1")
+        raise FileNotFoundError("/dev/robot2wd_huskylens")
     node = HuskyLensNode(transport_factory=no_device)
     for _ in range(5):
         rclpy.spin_once(node, timeout_sec=0.05)
     assert not node.connected
+    node.destroy_node()
+
+
+def test_real_node_closes_the_port_when_the_device_stops_answering():
+    """Rút cáp USB: phải đóng cổng cũ, nếu không lần kết nối lại không mở được cổng."""
+    from robot2wd_vision.huskylens_node import HuskyLensNode
+    bus = ScriptedBus()
+    node = HuskyLensNode(transport_factory=lambda: bus)
+    assert node.connected
+
+    def unplugged(_):
+        raise OSError("device disconnected")
+    bus.write = unplugged
+    end = time.time() + 1.0
+    while time.time() < end and not bus.closed:
+        rclpy.spin_once(node, timeout_sec=0.05)
+    assert bus.closed
     node.destroy_node()
 
 

@@ -1,7 +1,12 @@
-"""HuskyLensI2C với bus giả: ghi khung lệnh, rồi đọc từng cụm 16 byte như thư viện Arduino chính thức."""
+"""HuskyLens với đường truyền giả, và SerialTransport qua một cổng nối tiếp ảo (pty)."""
+import os
+import pty
+import threading
+import tty
+
 import pytest
 
-from robot2wd_vision.huskylens_i2c import HuskyLensI2C
+from robot2wd_vision.huskylens_device import HuskyLens, SerialTransport
 from robot2wd_vision.huskylens_protocol import Block, CMD_REQUEST_BLOCKS, CMD_REQUEST_KNOCK, CMD_RETURN_BLOCK, \
     CMD_RETURN_INFO, CMD_RETURN_OK, algorithm_frame, build_frame
 
@@ -22,7 +27,7 @@ class FakeBus:
     def read(self, n):
         self.reads += 1
         chunk, self._data = bytes(self._data[:n]), self._data[n:]
-        return chunk + bytes(n - len(chunk))  # hết dữ liệu: thiết bị trả 0x00
+        return chunk
 
 
 def _info(count):
@@ -35,29 +40,58 @@ def _block(x, y, w, h, i):
 
 def test_request_blocks_writes_the_request_and_decodes_two_tags():
     bus = FakeBus(_info(2) + _block(160, 120, 40, 40, 1) + _block(60, 100, 20, 22, 3))
-    result = HuskyLensI2C(bus).request_blocks()
+    result = HuskyLens(bus).request_blocks()
     assert bus.written == [build_frame(CMD_REQUEST_BLOCKS)]
     assert result.blocks == [Block(160, 120, 40, 40, 1), Block(60, 100, 20, 22, 3)]
 
 
 def test_request_with_nothing_in_view_returns_empty_list():
-    assert HuskyLensI2C(FakeBus(_info(0))).request_blocks().blocks == []
+    assert HuskyLens(FakeBus(_info(0))).request_blocks().blocks == []
 
 
 def test_knock_and_algorithm_expect_return_ok():
     bus = FakeBus(build_frame(CMD_RETURN_OK), build_frame(CMD_RETURN_OK))
-    lens = HuskyLensI2C(bus)
+    lens = HuskyLens(bus)
     assert lens.knock() and lens.set_algorithm("tag_recognition")
     assert bus.written == [build_frame(CMD_REQUEST_KNOCK), algorithm_frame("tag_recognition")]
 
 
 def test_no_response_times_out_instead_of_hanging():
     with pytest.raises(TimeoutError):
-        HuskyLensI2C(FakeBus(), timeout=0.05).request_blocks()
+        HuskyLens(FakeBus(), timeout=0.05).request_blocks()
 
 
 def test_unknown_algorithm_is_rejected_before_writing():
     bus = FakeBus()
     with pytest.raises(ValueError, match="thuật toán"):
-        HuskyLensI2C(bus).set_algorithm("teleport")
+        HuskyLens(bus).set_algorithm("teleport")
     assert bus.written == []
+
+
+def test_serial_transport_talks_to_a_real_tty():
+    """Đi qua pyserial thật trên pty ở 3000000 baud: phản hồi cũ còn trong bộ đệm phải bị bỏ, không lẫn vào lệnh mới."""
+    master, slave = pty.openpty()
+    tty.setraw(slave)
+    lens = HuskyLens(SerialTransport(os.ttyname(slave)), timeout=1.0)
+    os.write(master, _info(1) + _block(1, 1, 1, 1, 9))  # phản hồi tới trễ của một lệnh trước
+
+    def device():
+        assert os.read(master, 64) == build_frame(CMD_REQUEST_BLOCKS)
+        reply = _info(1) + _block(160, 120, 40, 40, 2)
+        os.write(master, reply[:7])  # khung bị cắt ngang giữa hai lần đọc
+        os.write(master, reply[7:])
+    t = threading.Thread(target=device, daemon=True)
+    t.start()
+    try:
+        assert lens.request_blocks().blocks == [Block(160, 120, 40, 40, 2)]
+        assert lens._t._ser.baudrate == 3000000 and not lens._t._ser.dtr and not lens._t._ser.rts
+    finally:
+        t.join(2)
+        lens.close()
+        os.close(master)
+        os.close(slave)
+
+
+def test_missing_port_raises_oserror():
+    with pytest.raises(OSError):
+        SerialTransport("/dev/khong_ton_tai")

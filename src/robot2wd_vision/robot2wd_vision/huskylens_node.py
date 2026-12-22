@@ -1,23 +1,23 @@
-"""Node đọc HuskyLens thật qua I2C và phát /huskylens/detections (vision_msgs/Detection2DArray).
+"""Node đọc HuskyLens thật qua USB và phát /huskylens/detections (vision_msgs/Detection2DArray).
 
   ros2 run robot2wd_vision huskylens_node --ros-args -p algorithm:=tag_recognition -p rate:=10.0
 
-Mất kết nối (chưa cắm, sai dây, chưa chọn Protocol Type: I2C) thì báo lỗi và tự thử lại mỗi 2 s, không thoát.
+Mất kết nối (chưa cắm, sai cổng, sai baud) thì báo lỗi và tự thử lại mỗi 2 s, không thoát.
 """
 import rclpy
 from rclpy.node import Node
 from vision_msgs.msg import Detection2DArray
 
 from robot2wd_vision.detections import blocks_to_msg
-from robot2wd_vision.huskylens_i2c import HuskyLensI2C, SMBusTransport
-from robot2wd_vision.huskylens_protocol import ALGORITHMS, I2C_ADDRESS
+from robot2wd_vision.huskylens_device import HuskyLens, SerialTransport
+from robot2wd_vision.huskylens_protocol import ALGORITHMS
 
 
 class HuskyLensNode(Node):
     def __init__(self, transport_factory=None):
         super().__init__("huskylens")
-        self.declare_parameter("i2c_bus", 1)
-        self.declare_parameter("address", I2C_ADDRESS)
+        self.declare_parameter("port", "/dev/robot2wd_huskylens")
+        self.declare_parameter("baudrate", 3000000)
         self.declare_parameter("algorithm", "tag_recognition")
         self.declare_parameter("rate", 10.0)
         self.declare_parameter("frame_id", "huskylens")
@@ -25,7 +25,7 @@ class HuskyLensNode(Node):
         g = lambda n: self.get_parameter(n).value
         if g("algorithm") not in ALGORITHMS:
             raise ValueError(f"algorithm phải là một trong {sorted(ALGORITHMS)}")
-        self._factory = transport_factory or (lambda: SMBusTransport(g("i2c_bus"), g("address")))
+        self._factory = transport_factory or (lambda: SerialTransport(g("port"), g("baudrate")))
         self._lens = None
         self.pub = self.create_publisher(Detection2DArray, "/huskylens/detections", 10)
         self.create_timer(1.0 / g("rate"), self._poll)
@@ -39,11 +39,14 @@ class HuskyLensNode(Node):
     def _connect(self):
         if self._lens is not None:
             return
+        lens = None
         try:
-            lens = HuskyLensI2C(self._factory(), timeout=self.get_parameter("timeout").value)
+            lens = HuskyLens(self._factory(), timeout=self.get_parameter("timeout").value)
             lens.knock()
             lens.set_algorithm(self.get_parameter("algorithm").value)
         except (OSError, TimeoutError) as e:
+            if lens is not None:
+                lens.close()  # giữ cổng mở thì lần thử sau không mở lại được
             self.get_logger().error(f"chưa kết nối được HuskyLens: {e}; thử lại sau 2 s",
                                     throttle_duration_sec=10.0)
             return
@@ -57,6 +60,7 @@ class HuskyLensNode(Node):
             result = self._lens.request_blocks()
         except (OSError, TimeoutError) as e:
             self.get_logger().warning(f"mất kết nối HuskyLens: {e}")
+            self._lens.close()
             self._lens = None
             return
         self.pub.publish(blocks_to_msg(result.blocks, self.get_clock().now().to_msg(),

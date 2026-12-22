@@ -16,7 +16,7 @@ def test_params_match_spec():
     p = load_params(YAML)
     assert p.wheel_diameter == 0.065
     assert p.track == 0.23
-    assert p.max_linear == 0.14
+    assert p.max_linear == 0.25
     assert p.max_angular == 1.0
     assert p.lidar_range_max == 12.0
     assert p.lidar_hz == 5.5
@@ -77,3 +77,26 @@ def test_simulated_gyro_has_residual_bias_from_params():
     sensor = next(s for s in _urdf_root().iter("sensor") if s.get("name") == "imu")
     z = sensor.find("imu/angular_velocity/z/noise")
     assert math.isclose(float(z.find("bias_mean").text), p.imu_gyro_bias)
+
+
+def _origin(root, joint):
+    o = next(j for j in root.findall("joint") if j.get("name") == joint).find("origin")
+    return [float(v) for v in o.get("xyz").split()], [float(v) for v in o.get("rpy", "0 0 0").split()]
+
+
+def test_chassis_and_sensors_are_placed_as_on_the_real_robot():
+    """Bản vẽ DXF: trục bánh cách đuôi xe 75 mm, nên thân trải từ -0,075 đến +0,175 m; LiDAR trước trục 125 mm."""
+    p, root = load_params(YAML), _urdf_root()
+    base = next(l for l in root.findall("link") if l.get("name") == "base_link")
+    for tag in ("visual", "collision"):
+        x = float(base.find(f"{tag}/origin").get("xyz").split()[0])
+        length = float(base.find(f"{tag}/geometry/box").get("size").split()[0])
+        assert math.isclose(x - length / 2, -0.075) and math.isclose(x + length / 2, 0.175), tag
+    assert p.lidar_x == 0.125
+    assert math.isclose(_origin(root, "caster_joint")[0][0], p.caster_x)
+
+
+def test_imu_x_axis_points_to_the_right_of_the_robot():
+    """MPU6050 gắn mặt ngửa, mũi tên +Y hướng đầu xe => trục X của cảm biến chỉ sang phải: quay -90 độ so với base_link."""
+    _, rpy = _origin(_urdf_root(), "imu_joint")
+    assert math.isclose(rpy[0], 0) and math.isclose(rpy[1], 0) and math.isclose(rpy[2], -math.pi / 2, abs_tol=1e-4)

@@ -9,7 +9,7 @@ Làm theo thứ tự. Mỗi bước có cách kiểm tra; chỉ sang bước sau
 Theo checklist trong BOM:
 1. Cầu chì 10 A nối tiếp sau cực (+) pin 3S, rồi công tắc tổng, rồi domino chia 12 V cho XY-3606 và L298N.
 2. Đo áp ra XY-3606 bằng đồng hồ vạn năng: phải khoảng 5,0–5,2 V. Kiểm tra đúng cực +/− của dây Type-C 18AWG.
-3. Kiểm tra thứ tự 6 dây encoder GM25-370 **trước khi cấp 12 V** (nhầm 12 V vào chân Hall là cháy encoder).
+3. Kiểm tra thứ tự 6 dây encoder GA25-370 **trước khi cấp 12 V** (nhầm 12 V vào chân Hall là cháy encoder).
 4. Tháo 2 jumper ENA/ENB trên L298N. Nối chung GND của mọi mạch.
 5. Đặt ngưỡng hú của BX100 ở 3,5–3,6 V/cell.
 
@@ -26,7 +26,9 @@ cd ~/robot2wd-sim && bash scripts/setup_robot.sh
 ```
 
 Script cài ROS 2 Jazzy (không có Gazebo), build `micro_ros_agent` và `sllidar_ros2` từ mã nguồn và cài luật udev.
-Kết thúc phải in `ROBOT_SETUP_OK`. Sau đó rút cắm lại thiết bị USB: phải thấy `/dev/robot2wd_pico` và `/dev/robot2wd_lidar`.
+Kết thúc phải in `ROBOT_SETUP_OK`. Sau đó rút cắm lại thiết bị USB: phải thấy `/dev/robot2wd_pico`, `/dev/robot2wd_lidar`
+và `/dev/robot2wd_huskylens`. HuskyLens và LiDAR cùng mã USB nên phải kiểm tra mỗi tên trỏ đúng thiết bị: rút một cái ra xem tên nào mất.
+Pico đang chạy MicroPython cũng hiện `/dev/robot2wd_pico`; chỉ dùng được với ROS sau khi nạp firmware ở bước 2.
 
 ## 2. Firmware Pico
 
@@ -112,7 +114,7 @@ Toạ độ waypoint phải lấy theo bản đồ mới của phòng thật (đ
 
 ## 8. HuskyLens (tuỳ chọn)
 
-Nối dây, cài đặt và học tag theo `docs/huskylens.md`, rồi thêm `huskylens:=true` vào `real.launch.py`. Kiểm tra:
+Cắm USB, cài đặt và học tag theo `docs/huskylens.md`, rồi thêm `huskylens:=true` vào `real.launch.py`. Kiểm tra:
 
 ```bash
 ros2 topic echo /huskylens/detections

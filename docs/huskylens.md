@@ -2,29 +2,25 @@
 
 Robot dùng **HuskyLens thế hệ 1** (DFRobot SEN0305, chip K210) với thuật toán **Tag Recognition**. Khi tuần tra tới một trạm có
 khai báo `tag`, robot đợi HuskyLens thấy đúng ID tag, xoay cho tag vào giữa ảnh, rồi mới tính là đã đến đúng trạm.
-HuskyLens tự xử lý ảnh, Pi 4 chỉ đọc kết quả qua I2C, nên không tốn CPU của Pi.
+HuskyLens tự xử lý ảnh, Pi 4 chỉ đọc kết quả qua USB, nên không tốn CPU của Pi.
 
 Giao thức lấy từ tài liệu chính thức `HUSKYLENS Protocol.md` (v0.5.1) và thư viện Arduino của DFRobot. Trong tài liệu, khung mẫu
 `COMMAND_RETURN_ARROW` ghi checksum `0x5A` nhưng đúng phải là `0x59`; code dùng cách tính của thư viện C chính thức.
 
-## Nối dây vào Raspberry Pi 4
+## Nối vào Raspberry Pi 4
 
-| HuskyLens (cổng Gravity 4 chân) | Raspberry Pi 4 |
-|---|---|
-| T / SDA | GPIO2 (SDA), chân số 3 |
-| R / SCL | GPIO3 (SCL), chân số 5 |
-| − | GND, chân số 6 |
-| + | 5 V, chân số 2 hoặc 4 (khoảng 230 mA) |
+Cắm cổng Micro-USB của HuskyLens vào một cổng USB của Pi (cáp **có truyền dữ liệu**). Cáp này cấp nguồn và truyền kết quả;
+không dùng cổng Gravity 4 chân. Trên Pi, HuskyLens là một cổng nối tiếp qua chip CP2102N:
 
-Chân I2C của Pi **chỉ chịu 3,3 V**. Trước khi nối SDA/SCL vào Pi: cấp nguồn cho HuskyLens, đo điện áp SDA và SCL so với GND khi
-chưa nối vào Pi. Nếu đo được khoảng 5 V thì cấp HuskyLens bằng 3,3 V (chân số 1) hoặc dùng mạch chuyển mức. Mình chưa kiểm chứng
-được mức kéo lên của HuskyLens vì chưa có thiết bị.
+- Tốc độ **3000000 baud**, DTR và RTS phải **tắt** (node đã đặt sẵn).
+- HuskyLens và bộ chuyển USB của RPLIDAR A1M8 **cùng mã USB 10c4:ea60**. Luật udev phân biệt bằng số serial của HuskyLens:
+  `/dev/robot2wd_huskylens` và `/dev/robot2wd_lidar`. Thay HuskyLens khác thì sửa số serial trong `scripts/udev/99-robot2wd.rules`.
 
-Lắp HuskyLens **thấp hơn mặt quét của LiDAR** (mặc định ở mép trước tầng 1, cao khoảng 7 cm) để không che LiDAR.
+Lắp HuskyLens **thấp hơn mặt quét của LiDAR** (mũi tầng 1, trước trục bánh 17 cm, cao khoảng 8–9 cm) để không che LiDAR.
 
 ## Cài đặt trên HuskyLens (dùng nút và màn hình của nó)
 
-1. General Settings → Protocol Type → **I2C**.
+1. General Settings → Protocol Type: giữ thiết lập đang dùng khi thử KNOCK thành công qua USB.
 2. Chọn thuật toán **Tag Recognition**.
 3. Học tag theo thứ tự: tag dán ở trạm 1 học đầu tiên (ID 1), trạm 2 là ID 2, v.v. Bật "Learn Multiple" để học nhiều tag.
    Tag là AprilTag in ra giấy; cạnh 10 cm là cỡ dùng trong mô phỏng.
@@ -42,7 +38,7 @@ ros2 topic echo /huskylens/detections
 ```
 
 `id` là ID tag; `bbox.center.position.x` là toạ độ pixel (ảnh 320 × 240). Không có HuskyLens thì node báo lỗi và tự thử lại mỗi 2 s.
-Có thể kiểm tra bus I2C bằng `i2cdetect -y 1` (phải thấy địa chỉ `32`).
+Kiểm tra cổng bằng `ls -l /dev/robot2wd_huskylens`.
 
 ## Khai báo trạm trong waypoint
 

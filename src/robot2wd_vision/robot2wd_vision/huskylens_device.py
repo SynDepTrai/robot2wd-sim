@@ -1,36 +1,37 @@
-"""Đọc HuskyLens qua I2C trên Raspberry Pi (bus 1: SDA = GPIO2 chân 3, SCL = GPIO3 chân 5).
+"""Đọc HuskyLens qua cổng USB của nó (chip CP2102N, hiện trên Pi như một cổng nối tiếp).
 
-Cách đọc giống thư viện Arduino chính thức (HUSKYLENS.h): ghi khung lệnh vào địa chỉ 0x32, rồi đọc từng cụm 16 byte
-và đưa qua bộ dò khung cho tới khi đủ phản hồi hoặc hết thời gian chờ.
-HuskyLens phải được chọn "Protocol Type: I2C" trong menu cài đặt của nó.
+Khung lệnh giống hệt giao thức chính thức (UART/I2C dùng chung): ghi khung lệnh, đọc và đưa qua bộ dò khung
+cho tới khi đủ phản hồi hoặc hết thời gian chờ.
 """
 import time
 
 from robot2wd_vision.huskylens_protocol import (CMD_REQUEST_BLOCKS, CMD_REQUEST_KNOCK, CMD_RETURN_INFO, CMD_RETURN_OK,
-                                                I2C_ADDRESS, FrameParser, algorithm_frame, build_frame, decode_result)
+                                                FrameParser, algorithm_frame, build_frame, decode_result)
 
 
-class SMBusTransport:
-    """Bus I2C thật (gói python3-smbus2). Import trễ để test và mô phỏng chạy được trên máy không có I2C."""
+class SerialTransport:
+    """Cổng USB thật (gói python3-serial). Đã thử trên thiết bị: 3000000 baud, DTR và RTS phải tắt."""
 
-    def __init__(self, bus=1, address=I2C_ADDRESS):
-        from smbus2 import SMBus, i2c_msg
-        self._bus, self._msg, self._addr = SMBus(bus), i2c_msg, address
+    def __init__(self, port, baudrate=3000000):
+        import serial
+        self._ser = serial.Serial(baudrate=baudrate, timeout=0.01, write_timeout=0.5, exclusive=True)
+        self._ser.dtr = self._ser.rts = False  # đặt trước khi mở để cổng không bật hai chân này
+        self._ser.port = port
+        self._ser.open()
 
     def write(self, data):
-        self._bus.i2c_rdwr(self._msg.write(self._addr, list(data)))
+        self._ser.reset_input_buffer()  # bỏ phản hồi tới trễ của lệnh trước
+        self._ser.write(data)
 
     def read(self, n):
-        msg = self._msg.read(self._addr, n)
-        self._bus.i2c_rdwr(msg)
-        return bytes(msg)
+        return self._ser.read(min(n, max(1, self._ser.in_waiting)))  # có byte nào lấy byte đó, tối đa chờ 10 ms
 
     def close(self):
-        self._bus.close()
+        self._ser.close()
 
 
-class HuskyLensI2C:
-    def __init__(self, transport, timeout=0.1, read_size=16):
+class HuskyLens:
+    def __init__(self, transport, timeout=0.1, read_size=256):
         self._t, self.timeout, self.read_size = transport, timeout, read_size
 
     def _transact(self, frame, done):
@@ -44,7 +45,10 @@ class HuskyLensI2C:
             if result is not None:
                 return result
             if time.monotonic() > deadline:
-                raise TimeoutError("HuskyLens không phản hồi (kiểm tra dây I2C và chế độ 'Protocol Type: I2C')")
+                raise TimeoutError("HuskyLens không phản hồi (kiểm tra cáp USB, baud và Protocol Type trong menu)")
+
+    def close(self):
+        self._t.close()
 
     @staticmethod
     def _ok(frames):

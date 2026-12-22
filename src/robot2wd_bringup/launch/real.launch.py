@@ -2,7 +2,7 @@
 
 Ví dụ:
   ros2 launch robot2wd_bringup real.launch.py mode:=slam
-  ros2 launch robot2wd_bringup real.launch.py mode:=nav map:=/home/pi/maps/room.yaml
+  ros2 launch robot2wd_bringup real.launch.py mode:=nav map:=/home/ubuntu/maps/room.yaml
 
 Firmware Pico (linorobot2_hardware) phải phát /odom/unfiltered và /imu/data, nhận /cmd_vel.
 """
@@ -36,14 +36,15 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument("mode", default_value="slam", description="slam: xây map | nav: AMCL + Nav2"),
-        DeclareLaunchArgument("serial_port", default_value="/dev/ttyACM0", description="cổng USB của Pico"),
+        DeclareLaunchArgument("serial_port", default_value="/dev/robot2wd_pico", description="cổng USB của Pico"),
         DeclareLaunchArgument("micro_ros_baudrate", default_value="921600",
                               description="baud của micro-ROS agent (khớp BAUDRATE trong firmware linorobot2_hardware)"),
-        DeclareLaunchArgument("lidar_port", default_value="/dev/ttyUSB0", description="cổng USB của RPLIDAR A1M8"),
+        DeclareLaunchArgument("lidar_port", default_value="/dev/robot2wd_lidar", description="cổng USB của RPLIDAR A1M8"),
+        DeclareLaunchArgument("huskylens_port", default_value="/dev/robot2wd_huskylens", description="cổng USB của HuskyLens"),
         DeclareLaunchArgument("map", default_value="", description="file map .yaml (bắt buộc khi mode:=nav)"),
         DeclareLaunchArgument("use_sim_time", default_value="false"),
         DeclareLaunchArgument("huskylens", default_value="false",
-                              description="true: chạy huskylens_node đọc HuskyLens qua I2C (docs/huskylens.md)"),
+                              description="true: chạy huskylens_node đọc HuskyLens qua USB (docs/huskylens.md)"),
         OpaqueFunction(function=_check_mode),
 
         Node(package="micro_ros_agent", executable="micro_ros_agent", name="micro_ros_agent", output="screen",
@@ -63,6 +64,7 @@ def generate_launch_description():
         Node(package="robot_state_publisher", executable="robot_state_publisher", output="screen",
              parameters=[{"robot_description": robot_description, "use_sim_time": use_sim_time}]),
         Node(package="robot2wd_vision", executable="huskylens_node", output="screen",
+             parameters=[{"port": LaunchConfiguration("huskylens_port")}],
              condition=IfCondition(LaunchConfiguration("huskylens"))),
 
         IncludeLaunchDescription(

@@ -130,3 +130,20 @@ sllidar không nên đặt `scan_mode` cho A1 (đã sửa `real.launch.py`).
 - Test kẹp tốc độ góc: robot mô phỏng quay thật ~1,12 rad/s khi lệnh 1,0 (điểm tiếp đất ở mép trong bánh rộng 3 cm làm khoảng cách
   bánh hiệu dụng ngắn lại). Ngưỡng nâng 1,1 → 1,2; khoảng thời gian đo lấy từ message vị trí thật. Robot thật cần hiệu chỉnh
   `LR_WHEELS_DISTANCE` bằng phép quay 360° (bước 4 trong bring-up).
+
+## 8. Phần cứng chuẩn (2026-12-22)
+
+Nhóm gửi bảng thông số đo trên xe thật; nó thay cho các giá trị suy từ BOM ở các mục trên.
+
+- Động cơ 130 rpm (không phải 50), 1980 xung/vòng, encoder 3,3 V nối thẳng, sơ đồ chân Pico mới (ENB ở GP15).
+- Trục bánh cách đuôi xe 75 mm nên footprint, hộp lọc LiDAR và khối khung trong URDF không còn đối xứng quanh `base_link`.
+- `max_linear` 0,14 → 0,25 m/s: động cơ cho phép 0,376 m/s, nhưng giữ mức mà robot vẫn vừa chạy vừa quay 1,0 rad/s được
+  (bánh ngoài 107 rpm < 110,5 rpm) và còn dư cho sụt áp L298N. Có thể tăng sau khi thử trên sàn.
+- `imu_yaw` = −90°: EKF chỉ dùng vận tốc góc Z nên không ảnh hưởng kết quả, nhưng TF phải đúng nếu sau này dùng gia tốc.
+- HuskyLens chuyển từ I2C sang USB (3000000 baud, DTR/RTS tắt); đã bỏ code I2C.
+- HuskyLens và bộ chuyển của A1M8 cùng 10c4:ea60: luật udev phân biệt bằng số serial; cổng mặc định của `real.launch.py` là tên udev,
+  không còn `/dev/ttyUSB0`.
+- Repo công khai: không ghi mật khẩu, tên Wi-Fi hay IP của Pi.
+- `default_server_timeout` của Nav2 20 → 200 ms: khi chạy 3 mô phỏng cùng lúc, 0/20 đích thành công, mỗi đích một lỗi
+  "Timed out while waiting for action server". Chạy riêng thì không lỗi. Với 200 ms, hai mô phỏng Nav2 song song đều qua. Pi 4 cũng có thể
+  bận CPU như vậy.

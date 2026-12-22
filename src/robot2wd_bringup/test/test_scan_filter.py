@@ -23,16 +23,17 @@ def _box():
 def test_box_covers_the_whole_robot_body_with_margin():
     p, b = load_params(), _box()
     assert b["box_frame"] == "base_link" and b["invert"] is False
-    assert b["max_x"] >= p.chassis_x / 2 + 0.01 and b["min_x"] <= -p.chassis_x / 2 - 0.01
+    front, rear = p.chassis_center_x + p.chassis_x / 2, p.chassis_center_x - p.chassis_x / 2
+    assert front + 0.01 <= b["max_x"] <= front + 0.05 and rear - 0.05 <= b["min_x"] <= rear - 0.01
     half_y = p.track / 2 + p.wheel_width / 2
     assert b["max_y"] >= half_y + 0.01 and b["min_y"] <= -half_y - 0.01
-    assert b["max_x"] < 0.3 and b["max_y"] < 0.3  # không xoá vật cản thật ở xa
+    assert b["max_y"] < 0.3  # không xoá vật cản thật ở xa
 
 
 def test_points_on_the_robot_body_are_removed_and_the_rest_kept():
     procs = [subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True) for cmd in (
         ["ros2", "run", "tf2_ros", "static_transform_publisher", "--frame-id", "base_link", "--child-frame-id", "laser",
-         "--z", "0.0875"],
+         "--x", str(load_params().lidar_x), "--z", "0.1175"],
         ["ros2", "run", "laser_filters", "scan_to_scan_filter_chain", "--ros-args", "--params-file", CFG,
          "-r", "scan:=/scan_raw", "-r", "scan_filtered:=/scan"])]
     rclpy.init()
@@ -47,7 +48,8 @@ def test_points_on_the_robot_body_are_removed_and_the_rest_kept():
         scan.angle_increment = 2 * math.pi / 360
         scan.range_min, scan.range_max = 0.05, 12.0
         scan.ranges = [2.0] * 360
-        scan.ranges[180] = 0.10   # góc 0 (phía trước): 10 cm, nằm trên thân robot (ví dụ vỏ Pi)
+        scan.ranges[0] = 0.17     # góc -180° (phía sau LiDAR): nằm trên thân robot (ví dụ cột đồng, dây)
+        scan.ranges[180] = 0.20   # góc 0 (phía trước): vật cản thật cách mũi xe 15 cm, phải giữ
         scan.ranges[90] = 0.50    # góc -90°: vật cản thật cách 0,5 m, phải giữ
         end = time.time() + 30
         while time.time() < end and not got:
@@ -56,8 +58,8 @@ def test_points_on_the_robot_body_are_removed_and_the_rest_kept():
             rclpy.spin_once(node, timeout_sec=0.2)
         assert got, "bộ lọc không phát /scan"
         r = got[-1].ranges
-        assert not math.isfinite(r[180]) or r[180] > 0.3, r[180]
-        assert math.isclose(r[90], 0.5, abs_tol=1e-6) and math.isclose(r[0], 2.0, abs_tol=1e-6)
+        assert not math.isfinite(r[0]) or r[0] > 0.3, r[0]
+        assert math.isclose(r[90], 0.5, abs_tol=1e-6) and math.isclose(r[180], 0.2, abs_tol=1e-6)
     finally:
         node.destroy_node()
         rclpy.shutdown()

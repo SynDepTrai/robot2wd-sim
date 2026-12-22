@@ -1,6 +1,9 @@
 # Tên cổng cố định cho robot2wd (cài bằng scripts/setup_robot.sh):
-#   /dev/robot2wd_pico  : Raspberry Pi Pico chạy firmware micro-ROS (USB CDC, vendor 2e8a)
-#   /dev/robot2wd_lidar : bộ chuyển USB-UART CP2102 của RPLIDAR A1M8 (10c4:ea60)
+#   /dev/robot2wd_pico      : Raspberry Pi Pico chạy firmware micro-ROS (USB CDC, vendor 2e8a)
+#   /dev/robot2wd_huskylens : HuskyLens SEN0305 (CP2102N, 10c4:ea60), nhận ra bằng số serial USB
+#   /dev/robot2wd_lidar     : bộ chuyển USB-UART CP2102 của RPLIDAR A1M8, CÙNG 10c4:ea60 với HuskyLens nên phải loại trừ serial đó
+# Thay HuskyLens khác thì đổi số serial ở CẢ HAI dòng (xem: udevadm info -a -n /dev/ttyUSB0 | grep serial).
 # MODE 0666 để user thường mở được cổng mà không cần nhóm dialout.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", SYMLINK+="robot2wd_pico", MODE="0666"
-SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="robot2wd_lidar", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", ATTRS{serial}=="289e2d1d2019f011ac63717db887153e", SYMLINK+="robot2wd_huskylens", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", ATTRS{serial}!="289e2d1d2019f011ac63717db887153e", SYMLINK+="robot2wd_lidar", MODE="0666"

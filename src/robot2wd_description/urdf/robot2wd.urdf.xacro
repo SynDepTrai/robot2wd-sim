@@ -19,9 +19,9 @@
   </joint>
 
   <link name="base_link">
-    <visual><origin xyz="0 0 ${cz/2}"/><geometry><box size="${cx} ${cy} ${cz}"/></geometry>
+    <visual><origin xyz="${P['chassis_center_x']} 0 ${cz/2}"/><geometry><box size="${cx} ${cy} ${cz}"/></geometry>
       <material name="mica"><color rgba="0.7 0.8 0.9 0.6"/></material></visual>
-    <collision><origin xyz="0 0 ${cz/2}"/><geometry><box size="${cx} ${cy} ${cz}"/></geometry></collision>
+    <collision><origin xyz="${P['chassis_center_x']} 0 ${cz/2}"/><geometry><box size="${cx} ${cy} ${cz}"/></geometry></collision>
     <inertial><origin xyz="${P['chassis_cg_x']} 0 ${cz/2}"/><mass value="${cm}"/>
       <inertia ixx="${cm*(cy*cy+cz*cz)/12}" iyy="${cm*(cx*cx+cz*cz)/12}" izz="${cm*(cx*cx+cy*cy)/12}" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
@@ -49,7 +49,7 @@
     <inertial><mass value="0.05"/><inertia ixx="1e-5" iyy="1e-5" izz="1e-5" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
   <joint name="caster_joint" type="fixed">
-    <parent link="base_link"/><child link="caster"/><origin xyz="${cx/2 - 0.04} 0 0"/>
+    <parent link="base_link"/><child link="caster"/><origin xyz="${P['caster_x']} 0 0"/>
   </joint>
   <gazebo reference="caster">
     <mu1>0.0</mu1><mu2>0.0</mu2>
@@ -70,7 +70,7 @@
   </joint>
   <link name="imu_link"/>
   <joint name="imu_joint" type="fixed">
-    <parent link="base_link"/><child link="imu_link"/><origin xyz="0 0 0.02"/>
+    <parent link="base_link"/><child link="imu_link"/><origin xyz="0 0 0.02" rpy="0 0 ${P['imu_yaw']}"/>
   </joint>
 
   <gazebo>

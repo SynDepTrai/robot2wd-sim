@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 
 HEADER = b"\x55\xaa"
 PROTOCOL_ADDRESS = 0x11
-I2C_ADDRESS = 0x32
 
 CMD_REQUEST = 0x20
 CMD_REQUEST_BLOCKS = 0x21
@@ -84,7 +83,7 @@ def algorithm_frame(name: str) -> bytes:
 
 
 class FrameParser:
-    """Nhận từng đoạn byte (ví dụ mỗi lần đọc I2C 16 byte), trả về các khung hoàn chỉnh có checksum đúng."""
+    """Nhận từng đoạn byte (ví dụ mỗi lần đọc cổng nối tiếp), trả về các khung hoàn chỉnh có checksum đúng."""
 
     def __init__(self):
         self._buf = bytearray()

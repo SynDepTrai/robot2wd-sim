@@ -1,5 +1,6 @@
 """Script người dùng chạy trực tiếp: phải chạy được trên Pi 4 (arm64) và phải kết thúc rõ ràng khi sim không chạy."""
 import os
+import re
 import subprocess
 import sys
 
@@ -38,6 +39,16 @@ def test_udev_rules_name_pico_and_lidar_adapter():
     assert 'ATTRS{idVendor}=="2e8a"' in text and "robot2wd_pico" in text          # Raspberry Pi Pico
     assert 'ATTRS{idVendor}=="10c4"' in text and 'ATTRS{idProduct}=="ea60"' in text  # CP2102 của bộ chuyển A1M8
     assert "robot2wd_lidar" in text
+
+
+def test_udev_separates_huskylens_from_lidar_by_serial():
+    """HuskyLens và bộ chuyển của A1M8 cùng 10c4:ea60: mỗi thiết bị chỉ được khớp đúng một luật."""
+    text = open(os.path.join(REPO, "scripts", "udev", "99-robot2wd.rules"), encoding="utf-8").read()
+    rules = {re.search(r'SYMLINK\+="(\w+)"', l).group(1): re.findall(r'ATTRS\{serial\}(==|!=)"(\w+)"', l)
+             for l in text.splitlines() if l.startswith("SUBSYSTEM")}
+    (op_h, serial_h), = rules["robot2wd_huskylens"]
+    (op_l, serial_l), = rules["robot2wd_lidar"]
+    assert op_h == "==" and op_l == "!=" and serial_h == serial_l
 
 
 def test_robot_setup_does_not_rebuild_third_party_with_symlinks():

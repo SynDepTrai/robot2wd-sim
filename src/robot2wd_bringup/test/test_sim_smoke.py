@@ -65,8 +65,8 @@ def test_cmd_vel_clamped(probe):
     dt = _stamp(end) - _stamp(start)
     dist = math.hypot(end.pose.pose.position.x - start.pose.pose.position.x,
                       end.pose.pose.position.y - start.pose.pose.position.y)
-    assert dist / dt <= 0.15, (dist, dt)
-    assert dist / dt >= 0.10  # vẫn chạy được, chỉ bị kẹp ở 0,14
+    assert dist / dt <= 0.265, (dist, dt)
+    assert dist / dt >= 0.18  # vẫn chạy được, chỉ bị kẹp ở 0,25
 
 
 def test_scan_sees_room_not_own_body(probe):
@@ -85,15 +85,16 @@ def test_robot_stays_level_after_driving_and_braking(probe):
     """Regression: trọng tâm trùng trục bánh khiến robot ngửa ra sau khi phanh (LiDAR nghiêng, SLAM hỏng)."""
     probe.watch("/imu/data", Imu)
     probe.watch("/odom/unfiltered", Odometry)
-    _drive(probe, 0.14, 0.0, 5.0)  # chạy rồi _drive tự phát lệnh dừng
+    _drive(probe, 0.25, 0.0, 5.0)  # chạy rồi _drive tự phát lệnh dừng
     probe.msgs["/imu/data"].clear()
     probe.spin_until(lambda: len(probe.msgs["/imu/data"]) >= 100, 30)  # ~2 s sau khi dừng
     imus = probe.msgs["/imu/data"][-100:]
     ax = sum(m.linear_acceleration.x for m in imus) / len(imus)
     ay = sum(m.linear_acceleration.y for m in imus) / len(imus)
     az = sum(m.linear_acceleration.z for m in imus) / len(imus)
-    pitch = math.degrees(math.atan2(-ax, math.hypot(ay, az)))
-    roll = math.degrees(math.atan2(ay, az))
+    fwd, left = ay, -ax  # cảm biến gắn +Y về trước, +X sang phải
+    pitch = math.degrees(math.atan2(-fwd, math.hypot(left, az)))
+    roll = math.degrees(math.atan2(left, az))
     assert abs(pitch) < 3.0 and abs(roll) < 3.0, f"pitch={pitch:.1f}° roll={roll:.1f}°"
 
 
@@ -150,12 +151,12 @@ def test_angular_velocity_is_clamped_in_ground_truth(probe):
 
 def test_reverse_speed_is_clamped_in_ground_truth(probe):
     speed, _ = _drive_measure_truth(probe, -1.0, 0.0, 2.0)
-    assert 0.08 < speed <= 0.15, speed
+    assert 0.14 < speed <= 0.265, speed
 
 
 def test_forward_speed_is_clamped_in_ground_truth(probe):
     speed, _ = _drive_measure_truth(probe, 1.0, 0.0, 2.0)
-    assert 0.08 < speed <= 0.15, speed
+    assert 0.14 < speed <= 0.265, speed
 
 
 def test_stationary_gyro_shows_the_configured_bias(probe):
@@ -171,6 +172,7 @@ def test_stationary_gyro_shows_the_configured_bias(probe):
 
 
 def test_combined_turn_is_limited_by_wheel_speed_like_the_firmware(probe):
-    """v = 0,14 cùng w = 1,0 đòi bánh ngoài 0,255 m/s > 0,145 m/s của động cơ: phải bị thu nhỏ (v ≈ 0,08 m/s)."""
-    speed, rate = _drive_measure_truth(probe, 0.14, 1.0, 2.0)
-    assert 0.04 < speed < 0.10 and rate < 0.8, (speed, rate)
+    """v = 1,0 cùng w = 1,0 đòi bánh ngoài 1,115 m/s > 0,376 m/s của động cơ: wheel_limiter thu nhỏ cả hai còn 0,34;
+    nếu không có nó, DiffDrive chỉ kẹp riêng v và robot vẫn quay ~1 rad/s."""
+    speed, rate = _drive_measure_truth(probe, 1.0, 1.0, 2.0)
+    assert 0.14 < speed <= 0.265 and 0.15 < rate < 0.6, (speed, rate)

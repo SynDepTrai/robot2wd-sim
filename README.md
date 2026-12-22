@@ -9,7 +9,7 @@ src/
   robot2wd_description/   thông số robot (robot_params.yaml) + URDF xacro
   robot2wd_bringup/       world, bridge, launch (sim / slam / nav / real), config EKF, slam_toolbox, Nav2, map
   robot2wd_apps/          patrol (waypoint, xác nhận trạm bằng tag), metrics, eval_umbmark / eval_nav / eval_ekf_compare
-  robot2wd_vision/        HuskyLens: đọc qua I2C trên Pi (huskylens_node) và bản mô phỏng (huskylens_sim)
+  robot2wd_vision/        HuskyLens: đọc qua USB trên Pi (huskylens_node) và bản mô phỏng (huskylens_sim)
 scripts/                  cài môi trường, tạo map, chạy thí nghiệm
 docs/superpowers/         thiết kế (specs/) và kế hoạch thực hiện (plans/)
 ```
@@ -98,7 +98,8 @@ bash scripts/setup_robot.sh
 ```
 
 Script này chạy trên Pi 4: cài ROS 2 Jazzy không kèm Gazebo, build `micro_ros_agent` và `sllidar_ros2` từ mã nguồn
-(Jazzy chưa có gói apt cho hai gói này) vào `src/third_party/`, cài luật udev cho `/dev/robot2wd_pico` và `/dev/robot2wd_lidar`.
+(Jazzy chưa có gói apt cho hai gói này) vào `src/third_party/`, cài luật udev cho `/dev/robot2wd_pico`, `/dev/robot2wd_lidar`
+và `/dev/robot2wd_huskylens`.
 Firmware Pico: `firmware/README.md` (cấu hình `firmware/robot2wd_pico_config.h` cho linorobot2_hardware, sơ đồ chân, hiệu chỉnh).
 
 ```bash
@@ -115,7 +116,9 @@ Tự chạy khi bật Pi (dịch vụ systemd, cấu hình ở `/etc/default/rob
 (MPU6050 không có từ kế nên không cần bộ lọc Madgwick), nhận `/cmd_vel`, serial 921600 baud; sllidar chạy chế độ quét điển hình
 của A1M8 như launch A1 chính thức. Launch thật không chứa node mô phỏng nào.
 
-## 5. Giả định cần đo lại trên robot thật
+## 5. Thông số robot và giả định cần đo lại
+
+Nguồn: bảng phần cứng chuẩn 22/12/2026 (bản vẽ cắt laser DXF và mạch thật). Gốc toạ độ `base_link` ở giữa trục hai bánh.
 
 Các giá trị nằm trong `src/robot2wd_description/config/robot_params.yaml`. File này sinh URDF và là nguồn tốc độ cho script khám phá map.
 Cấu hình Nav2 (`nav2_params.yaml`: tốc độ, footprint) **ghi tay lại** các giá trị đó; sau khi sửa `robot_params.yaml` phải sửa theo,
@@ -124,14 +127,20 @@ và `test_params_consistency.py` sẽ báo lỗi nếu hai bên lệch nhau.
 | Thông số | Giá trị | Nguồn |
 |---|---|---|
 | Đường kính bánh | 0,065 m | người dùng xác nhận |
-| Track (tâm–tâm) | 0,23 m | 0,26 m mép–mép trừ bề rộng bánh 0,03 m, cả hai do người dùng đo |
-| Tốc độ tối đa | 0,14 m/s, 1,0 rad/s | 50 rpm × π × 0,065 = 0,17 m/s lý thuyết, trừ sụt áp L298N |
-| Khung | 0,25 × 0,20 m, cao 0,09 m | mica 20×25 cm, 2 tầng cách 50 mm |
-| Độ cao LiDAR | 0,12 m | **giả định** |
-| Vị trí và góc lắp LiDAR (`lidar_x`, `lidar_yaw`) | 0 m, 0 rad | **giả định**; nếu vật trước robot hiện ra phía sau trên RViz thì đặt `lidar_yaw: 3.14159` |
-| Số xung encoder/vòng bánh | 6600 | **giả định** trong `firmware/robot2wd_pico_config.h`; phải đo bằng công cụ calibration |
-| Trọng tâm lệch trước trục bánh | 0,04 m | **giả định**; bản đầu để trọng tâm ngay trục bánh thì sim bị ngửa ra sau khi phanh |
+| Track (tâm–tâm) | 0,23 m | **cần đo chốt**; 0,26 m mép–mép trừ bề rộng bánh 0,03 m, cả hai do người dùng đo |
+| Động cơ | GA25-370 12 V, 130 rpm | firmware giới hạn 85% = 110,5 rpm = 0,376 m/s |
+| Tốc độ tối đa | 0,25 m/s, 1,0 rad/s | tự chọn, còn dư cho sụt áp L298N; bánh ngoài cần 107 rpm khi vừa chạy vừa quay hết mức |
+| Khung | 0,25 × 0,20 m, cao 0,09 m | mica 2 tầng; thân từ x = −0,075 (đuôi) đến +0,175 m (mũi) |
+| Độ cao LiDAR | 0,15 m | xấp xỉ, đo lại khi lắp |
+| Vị trí HuskyLens | trước trục bánh 0,17 m, cao 0,085 m | xấp xỉ, đo lại tâm ống kính |
+| Hướng MPU6050 (`imu_yaw`) | −1,5708 rad | mặt ngửa, mũi tên +Y hướng đầu xe |
+| Vị trí LiDAR (`lidar_x`) | 0,125 m trước trục bánh | bản vẽ DXF |
+| Góc lắp LiDAR (`lidar_yaw`) | 0 rad | **giả định**; nếu vật trước robot hiện ra phía sau trên RViz thì đặt `lidar_yaw: 3.14159` |
+| Số xung encoder/vòng bánh | 1980 | đo trên xe; chốt lại từng bánh bằng công cụ calibration |
+| Trọng tâm lệch trước trục bánh | 0,05 m | **giả định**; bản đầu để trọng tâm ngay trục bánh thì sim bị ngửa ra sau khi phanh |
 | Nhiễu IMU | 0,005 rad/s, 0,05 m/s² | **giả định** (MPU6050 giá rẻ) |
+
+LiDAR A1M8 không đo được vật gần hơn 0,15 m, nên có một vùng mù khoảng 10 cm ngay trước mũi xe.
 
 Trên robot thật cũng cần cân bằng như vậy: đặt pin và Pi lệch về phía bánh mắt trâu, nếu không robot sẽ ngửa khi phanh
 và LiDAR bị nghiêng.
@@ -140,7 +149,7 @@ và LiDAR bị nghiêng.
 
 - **L298N** dùng `USE_GENERIC_2_IN_MOTOR_DRIVER`: theo mã nguồn linorobot2_hardware, chế độ này nối 2 chân hướng vào IN1/IN2
   và chân PWM vào ENA/ENB, nên **phải tháo jumper ENA/ENB**, mỗi motor 3 chân GPIO. Checklist trong BOM là đúng.
-- Encoder 5 V phải qua TXS0108E (nối OE lên VA = 3,3 V); kiểm tra thứ tự 6 dây GM25-370 trước khi cấp 12 V.
+- Encoder cấp 3,3 V từ chân 36 của Pico và nối thẳng, không dùng TXS0108E. Không cấp 5 V cho encoder khi nối thẳng.
 - Chi tiết và sơ đồ chân: `firmware/README.md`.
 
 ## 7. Chạy test
@@ -166,6 +175,6 @@ Các test tích hợp tự dựng sim. Nếu còn tiến trình Gazebo/ROS cũ �
 ## 9. Lựa chọn kỹ thuật đã ghi lại
 
 - Controller Nav2: RegulatedPurePursuit (nhẹ hơn MPPI, hợp Pi 4 và robot chậm); `planner tolerance` 0,1 m nên đích trong vật cản thất bại thay vì trượt sang ô kề.
-- Costmap dùng footprint đa giác 0,25 × 0,20 m thay vì `robot_radius`.
+- Costmap dùng footprint đa giác 0,25 × 0,26 m (lệch về trước 5 cm so với trục bánh) thay vì `robot_radius`.
 - Sim dùng LiDAR 360 tia/vòng (A1M8 thật khoảng 1450) cho nhẹ; sửa `lidar_samples` nếu muốn sát thực tế.
 - Quyết định chi tiết, lý do, việc chưa làm và những gì cần kiểm chứng trên phần cứng nằm trong `docs/superpowers/decisions.md`.

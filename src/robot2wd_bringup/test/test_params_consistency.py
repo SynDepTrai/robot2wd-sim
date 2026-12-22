@@ -34,12 +34,12 @@ def test_controller_and_smoother_speeds_match_robot_limits(nav, p):
 
 
 def test_footprint_covers_chassis_and_wheels(nav, p):
-    half_x = p.chassis_x / 2
+    front, rear = p.chassis_center_x + p.chassis_x / 2, p.chassis_center_x - p.chassis_x / 2
     half_y = max(p.chassis_y / 2, p.track / 2 + p.wheel_width / 2)  # bánh nhô ra ngoài khung
     for name, cm in _costmaps(nav).items():
         pts = yaml.safe_load(cm["footprint"]) if isinstance(cm["footprint"], str) else cm["footprint"]
         xs, ys = [q[0] for q in pts], [q[1] for q in pts]
-        assert math.isclose(max(xs), half_x) and math.isclose(min(xs), -half_x), name
+        assert math.isclose(max(xs), front) and math.isclose(min(xs), rear), name
         assert math.isclose(max(ys), half_y) and math.isclose(min(ys), -half_y), f"{name}: footprint thiếu bánh xe"
 
 
@@ -64,7 +64,7 @@ def test_explore_script_reads_speed_limit_from_robot_params(p):
     import importlib.util
     path = os.path.join(os.path.dirname(__file__), "..", "scripts", "explore_and_save_map.py")
     src = open(path, encoding="utf-8").read()
-    assert "0.14" not in src, "explore_and_save_map.py ghi cứng 0.14 thay vì đọc robot_params.yaml"
+    assert "0.25" not in src and "0.14" not in src, "explore_and_save_map.py ghi cứng tốc độ thay vì đọc robot_params.yaml"
     spec = importlib.util.spec_from_file_location("explore_and_save_map", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -109,3 +109,8 @@ def test_every_nav2_node_uses_base_footprint_and_respects_the_speed_limit(nav, p
         if key in ("v_linear_max", "desired_linear_vel", "max_vel_x", "max_speed_xy"):
             assert value <= p.max_linear, f"{path} = {value} > {p.max_linear}"
     assert "loopback_simulator" not in nav   # chỉ dùng cho mô phỏng không có Gazebo, không dùng ở đây
+
+
+def test_behavior_tree_tolerates_a_busy_cpu(nav):
+    """Với mặc định 20 ms, máy tải nặng làm Nav2 huỷ đích vì "Timed out while waiting for action server"."""
+    assert nav["bt_navigator"]["ros__parameters"]["default_server_timeout"] >= 200

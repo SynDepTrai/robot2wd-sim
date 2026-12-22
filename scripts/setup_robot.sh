@@ -2,7 +2,7 @@
 # Cài phần mềm cho robot thật: Raspberry Pi 4, Ubuntu 24.04 Server (arm64). Không cài trình mô phỏng.
 #   ROS 2 Jazzy ros-base, Nav2, slam_toolbox, robot_localization, xacro
 #   + build từ mã nguồn micro_ros_agent và sllidar_ros2 (Jazzy chưa có gói apt cho hai gói này)
-#   + luật udev cho /dev/robot2wd_pico và /dev/robot2wd_lidar
+#   + luật udev cho /dev/robot2wd_pico, /dev/robot2wd_lidar và /dev/robot2wd_huskylens
 # Cách dùng (user thường có sudo, hoặc root): bash scripts/setup_robot.sh
 set -eo pipefail
 WS="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,7 +13,7 @@ add_ros_apt_repo "$SUDO"
 $SUDO apt-get install -y -qq \
   ros-jazzy-ros-base ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox \
   ros-jazzy-robot-localization ros-jazzy-xacro ros-jazzy-teleop-twist-keyboard ros-jazzy-vision-msgs ros-jazzy-laser-filters \
-  python3-colcon-common-extensions python3-rosdep python3-vcstool python3-pytest python3-numpy python3-smbus2 i2c-tools git
+  python3-colcon-common-extensions python3-rosdep python3-vcstool python3-pytest python3-numpy python3-serial git
 
 [ -f /etc/ros/rosdep/sources.list.d/20-default.list ] || $SUDO rosdep init
 rosdep update
@@ -37,6 +37,4 @@ ros2 run micro_ros_setup build_agent.sh
 colcon build --symlink-install --packages-select robot2wd_description robot2wd_bringup robot2wd_apps robot2wd_vision
 $SUDO install -m 644 "$WS/scripts/udev/99-robot2wd.rules" /etc/udev/rules.d/99-robot2wd.rules
 ($SUDO udevadm control --reload-rules && $SUDO udevadm trigger) || echo "udev chưa nạp lại được (bình thường trong container)"
-# HuskyLens nối I2C của Pi: user thường cần nhóm i2c để mở /dev/i2c-1
-[ -n "$SUDO" ] && $SUDO usermod -aG i2c "$USER" || true
 echo "ROBOT_SETUP_OK"

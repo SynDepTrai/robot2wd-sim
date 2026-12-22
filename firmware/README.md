@@ -13,31 +13,32 @@ chỉ có file cấu hình `robot2wd_pico_config.h` để chép vào linorobot2_
 - Robot dừng nếu không nhận `/cmd_vel` trong 200 ms.
 
 **Đã build:** firmware và các công cụ `test_motors`, `calibration`, `test_sensors` build thành công cho Pico với cấu hình này
-(linorobot2_hardware commit `3d18632`, PlatformIO 6.2, ngày 2026-12-16): RAM 19%, Flash 7%. CI trên GitHub build lại mỗi lần push.
-Cảnh báo duy nhất là cảnh báo cố ý về `COUNTS_PER_REV` chưa đo. Test `src/robot2wd_description/test/test_firmware_config.py`
+(linorobot2_hardware commit `3d18632`, PlatformIO 6.2, ngày 2026-12-22): RAM 19%, Flash 7%. CI trên GitHub build lại mỗi lần push.
+Cảnh báo duy nhất là cảnh báo cố ý về `COUNTS_PER_REV` chưa chốt bằng calibration. Test `src/robot2wd_description/test/test_firmware_config.py`
 kiểm tra kích thước bánh, không trùng chân, encoder dùng 2 chân liền nhau.
 
-**Chưa kiểm chứng:** chạy trên Pico thật (nạp, encoder, motor, IMU).
+**Chưa kiểm chứng:** nạp chính firmware này lên Pico. Dây nối, motor, encoder và IMU đã được thử bằng chương trình MicroPython riêng.
 
 ## Sơ đồ nối dây
 
-Nối chung GND của Pico, L298N, TXS0108E, MPU6050 và pin.
+Nối chung GND của Pico, L298N, 2 encoder, MPU6050 và pin. Sơ đồ này lấy từ mạch thật (bảng phần cứng chuẩn 22/12/2026, đã chạy 15/15 lượt).
 
 | Chân Pico | Nối tới | Ghi chú |
 |---|---|---|
 | GP10 | L298N ENA | PWM motor trái (đã tháo jumper ENA) |
 | GP11 | L298N IN1 | hướng motor trái |
 | GP12 | L298N IN2 | hướng motor trái |
-| GP13 | L298N ENB | PWM motor phải (đã tháo jumper ENB) |
-| GP14 | L298N IN3 | hướng motor phải |
-| GP15 | L298N IN4 | hướng motor phải |
-| GP6, GP7 | TXS0108E (phía A, 3,3 V) ← encoder trái A, B (phía B, 5 V) | OE nối VA = 3,3 V |
-| GP8, GP9 | TXS0108E ← encoder phải A, B | |
-| GP4 (SDA), GP5 (SCL) | MPU6050 SDA, SCL | MPU6050 cấp 3,3 V từ Pico |
+| GP13 | L298N IN3 | hướng motor phải |
+| GP14 | L298N IN4 | hướng motor phải |
+| GP15 | L298N ENB | PWM motor phải (đã tháo jumper ENB) |
+| GP2, GP3 | encoder trái A (vàng), B (xanh lá) | nối thẳng |
+| GP4, GP5 | encoder phải A (vàng), B (xanh lá) | nối thẳng |
+| GP0 (SDA), GP1 (SCL) | MPU6050 SDA, SCL | địa chỉ 0x68; mặt ngửa, mũi tên +Y hướng đầu xe |
+| Chân 36 (3V3 OUT) | nguồn 2 encoder và MPU6050 | **không** cấp 5 V cho encoder: chân Pico chỉ chịu 3,3 V |
 | USB | Raspberry Pi 4 | cáp USB-A → USB-C **có truyền dữ liệu** |
 
 Motor 1 là bánh **trái**, motor 2 là bánh **phải** (nhìn từ sau robot, đầu robot hướng về phía trước).
-Firmware vẫn khởi tạo motor/encoder 3 và 4 trên GP16–21 và GP2/3, GP26/27; để trống các chân đó.
+Firmware vẫn khởi tạo motor/encoder 3 và 4 trên GP16–21 và GP6/7, GP26/27; để trống các chân đó.
 
 ## Nạp firmware (làm trên laptop)
 
@@ -68,10 +69,10 @@ Lần nạp đầu: giữ nút BOOTSEL trên Pico khi cắm USB (Pico hiện nh�
    cd linorobot2_hardware/test_motors && ROS_DISTRO=jazzy pio run -e pico -t upload && pio device monitor -b 921600
    ```
 
-   Mỗi motor phải quay **tiến** trước và encoder phải đếm **dương** khi tiến. Sai chiều motor thì đổi `MOTORx_INV`;
+   Encoder trái đếm âm khi tiến nên file đã đặt `MOTOR1_ENCODER_INV true`. Mỗi motor phải quay **tiến** trước và encoder phải đếm **dương** khi tiến. Sai chiều motor thì đổi `MOTORx_INV`;
    sai dấu encoder thì đổi `MOTORx_ENCODER_INV`.
-2. **Số xung encoder trên một vòng bánh** (`COUNTS_PER_REV`): giá trị 6600 trong file chỉ là giả định
-   (11 xung Hall × tỉ số hộp số ~150 × 4). Đo đúng bằng công cụ calibration:
+2. **Số xung encoder trên một vòng bánh** (`COUNTS_PER_REV`): giá trị 1980 trong file đã đo trên xe
+   (đếm 4x; 495 ở chế độ 1x). Chốt lại cho từng bánh bằng công cụ calibration:
 
    ```bash
    cd linorobot2_hardware/calibration && ROS_DISTRO=jazzy pio run -e pico -t upload && pio device monitor -b 921600

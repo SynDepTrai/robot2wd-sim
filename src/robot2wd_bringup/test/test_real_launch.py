@@ -26,6 +26,13 @@ def test_real_launch_defaults_to_real_time():
     assert re.search(r"'use_sim_time':.*?\(default: 'false'\)", out, re.S), out
 
 
+def test_ports_default_to_stable_udev_names():
+    """ttyUSB0 có thể là HuskyLens hoặc LiDAR tuỳ thứ tự cắm, nên không được dùng làm mặc định."""
+    _, out = _show_args()
+    for arg, dev in (("serial_port", "pico"), ("lidar_port", "lidar"), ("huskylens_port", "huskylens")):
+        assert re.search(rf"'{arg}':.*?\(default: '/dev/robot2wd_{dev}'\)", out, re.S), arg
+
+
 def test_real_launch_has_no_gazebo():
     text = open(LAUNCH, encoding="utf-8").read().lower()
     for banned in ("ros_gz", "gazebo", "gz sim", "sim.launch.py", "odom_noise"):

@@ -15,9 +15,11 @@ class RobotParams:
     motor_max_rpm: float
     max_rpm_ratio: float
     chassis_x: float
+    chassis_center_x: float
     chassis_y: float
     chassis_z: float
     chassis_cg_x: float
+    caster_x: float
     chassis_mass: float
     lidar_height: float
     lidar_x: float
@@ -30,6 +32,7 @@ class RobotParams:
     huskylens_height: float
     huskylens_hfov: float
     huskylens_max_range: float
+    imu_yaw: float
     imu_gyro_noise: float
     imu_gyro_bias: float
     imu_accel_noise: float
