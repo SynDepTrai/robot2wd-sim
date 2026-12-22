@@ -1,18 +1,18 @@
 # Phân tích kết quả mô phỏng
 
-Số liệu: `report.md` (sinh bởi `scripts/run_eval_batch.sh`, ngày 2026-12-16; UMBmark 5 lần mỗi chiều, EKF 10 lần với 10 chuỗi nhiễu
+Số liệu: `report.md` (sinh bởi `scripts/run_eval_batch.sh`, ngày 2026-12-22, thông số xe thật; UMBmark 5 lần mỗi chiều, EKF 10 lần với 10 chuỗi nhiễu
 khác nhau, Nav2 20 đích ngẫu nhiên). Chạy lại: `bash scripts/run_eval_batch.sh` (khoảng 1 giờ).
 
 ## Nav2
 
-20/20 đích thành công, sai số vị trí thật tại đích 0,070 ± 0,031 m (lớn nhất 0,123 m), với dung sai đích của Nav2 là 0,10 m
-theo ước lượng AMCL. Mô phỏng có giới hạn tốc độ từng bánh giống firmware (42,5 rpm).
+20/20 đích thành công, sai số vị trí thật tại đích 0,069 ± 0,035 m (lớn nhất 0,165 m), với dung sai đích của Nav2 là 0,10 m
+theo ước lượng AMCL. Mô phỏng có giới hạn tốc độ từng bánh giống firmware (110,5 rpm).
 
 ## UMBmark
 
-Sai số điểm cuối khác nhau giữa hai chiều (0,136 m ngược chiều kim đồng hồ, 0,117 m cùng chiều) và sai số hướng đổi dấu:
+Sai số điểm cuối khác nhau giữa hai chiều (0,137 m ngược chiều kim đồng hồ, 0,110 m cùng chiều) và sai số hướng đổi dấu:
 dấu hiệu của sai số hệ thống (độ lệch góc 0,01 rad/s đặt vào encoder mô phỏng, chỉ khi robot chuyển động), đúng như phương pháp
-UMBmark dùng để phát hiện. Độ lệch giữa các lần chạy nhỏ (≤ 0,006 m) vì nhiễu ngẫu nhiên nhỏ so với bias.
+UMBmark dùng để phát hiện. Độ lệch giữa các lần chạy nhỏ (độ lệch chuẩn ≤ 0,005 m) vì nhiễu ngẫu nhiên nhỏ so với bias.
 
 ## EKF: nguồn vận tốc góc
 
@@ -21,9 +21,9 @@ hiệu chỉnh lúc khởi động, dấu +/- ngẫu nhiên mỗi lần chạy. 
 
 | Cấu hình | Sai số hướng cuối (rad) |
 |---|---|
-| Không IMU | 0,625 ± 0,005 |
-| Encoder + IMU cùng cho vận tốc góc (mặc định, như linorobot2) | 0,397 ± 0,156: hai nhóm, 0,28 (6 lần) và 0,58 (4 lần) |
-| Vận tốc góc chỉ từ IMU | 0,235 ± 0,005 |
+| Không IMU | 0,629 ± 0,004 |
+| Encoder + IMU cùng cho vận tốc góc (mặc định, như linorobot2) | 0,367 ± 0,147: hai nhóm, 0,28 (7 lần) và 0,58 (3 lần) |
+| Vận tốc góc chỉ từ IMU | 0,238 ± 0,009 |
 
 **Đọc kết quả:**
 - **Chỉ từ IMU** tích luỹ trọn bias con quay: 0,003 rad/s × ~80 s ≈ 0,24 rad, đúng như đo được, và ổn định giữa các lần chạy.
