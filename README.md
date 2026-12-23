@@ -11,6 +11,8 @@ src/
   robot2wd_apps/          patrol (waypoint, xác nhận trạm bằng tag), metrics, eval_umbmark / eval_nav / eval_ekf_compare
   robot2wd_vision/        HuskyLens: đọc qua USB trên Pi (huskylens_node) và bản mô phỏng (huskylens_sim)
 scripts/                  cài môi trường, tạo map, chạy thí nghiệm
+firmware/                 cấu hình linorobot2_hardware cho Raspberry Pi Pico
+hardware/                 hồ sơ phần cứng trọn gói: CAD cắt laser DXF, sơ đồ đấu dây, BOM 4,97 triệu, patch MPU6050, tool test
 docs/superpowers/         thiết kế (specs/) và kế hoạch thực hiện (plans/)
 ```
 
@@ -31,7 +33,7 @@ Trên máy thường có thể đặt `ROS_APT_BASE=http://packages.ros.org/ros2
 ## 2. Build và chạy mô phỏng
 
 ```bash
-source scripts/env.sh          # nạp ROS, đặt ROS_DOMAIN_ID=42
+source scripts/env.sh          # nạp ROS, đặt ROS_DOMAIN_ID=0 (khớp firmware Pico)
 colcon build --symlink-install
 source install/setup.bash
 
@@ -101,6 +103,7 @@ Script này chạy trên Pi 4: cài ROS 2 Jazzy không kèm Gazebo, build `micro
 (Jazzy chưa có gói apt cho hai gói này) vào `src/third_party/`, cài luật udev cho `/dev/robot2wd_pico`, `/dev/robot2wd_lidar`
 và `/dev/robot2wd_huskylens`.
 Firmware Pico: `firmware/README.md` (cấu hình `firmware/robot2wd_pico_config.h` cho linorobot2_hardware, sơ đồ chân, hiệu chỉnh).
+Hồ sơ phần cứng, bản vẽ CAD DXF, sơ đồ đấu dây, BOM thực tế và kết quả test thật ngày 23/12/2026: **`hardware/README.md`** và **`hardware/BOM_CHI_PHI.md`**.
 
 ```bash
 ros2 launch robot2wd_bringup real.launch.py mode:=slam serial_port:=/dev/robot2wd_pico lidar_port:=/dev/robot2wd_lidar

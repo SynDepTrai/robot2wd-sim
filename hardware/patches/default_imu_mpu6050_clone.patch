@@ -1,0 +1,16 @@
+--- a/firmware/lib/imu/default_imu.h
++++ b/firmware/lib/imu/default_imu.h
+@@ -121,10 +121,10 @@ class MPU6050IMU: public IMUInterface
+         bool startSensor() override
+         {
+             Wire.begin();
+-            bool ret;
+             accelgyro_.initialize();
+-            ret = accelgyro_.testConnection();
+-            if(!ret)
++            uint8_t dev_id = accelgyro_.getDeviceID();
++            // Accept genuine MPU6050 (0x34) and compatible GY-521 clones (e.g. 0x38/0x39/0x4C)
++            if(dev_id == 0x00 || dev_id == 0x3F)
+                 return false;
+ 
+             accelgyro_.CalibrateAccel();
