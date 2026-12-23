@@ -4,4 +4,4 @@ MAP=                            # đường dẫn tuyệt đối tới file map 
 HUSKYLENS=false                 # true: chạy huskylens_node (docs/huskylens.md)
 SERIAL_PORT=/dev/robot2wd_pico  # tên cố định do luật udev đặt (scripts/udev/99-robot2wd.rules)
 LIDAR_PORT=/dev/robot2wd_lidar
-ROS_DOMAIN_ID=42                # phải giống laptop chạy RViz
+ROS_DOMAIN_ID=0                 # khớp firmware Pico (mặc định 0) và laptop chạy RViz

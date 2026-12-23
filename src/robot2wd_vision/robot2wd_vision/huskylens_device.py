@@ -34,11 +34,11 @@ class HuskyLens:
     def __init__(self, transport, timeout=0.1, read_size=256):
         self._t, self.timeout, self.read_size = transport, timeout, read_size
 
-    def _transact(self, frame, done):
+    def _transact(self, frame, done, timeout=None):
         """Ghi `frame`, đọc cho tới khi done(frames) trả về kết quả khác None; quá timeout thì ném TimeoutError."""
         self._t.write(frame)
         parser, frames = FrameParser(), []
-        deadline = time.monotonic() + self.timeout
+        deadline = time.monotonic() + (self.timeout if timeout is None else timeout)
         while True:
             frames += parser.feed(self._t.read(self.read_size))
             result = done(frames)
@@ -67,8 +67,9 @@ class HuskyLens:
                     raise
                 time.sleep(min(retry_interval, remaining))
 
-    def set_algorithm(self, name: str) -> bool:
-        return self._transact(algorithm_frame(name), self._ok)
+    def set_algorithm(self, name: str, timeout: float = 2.0) -> bool:
+        """Đổi thuật toán AI (K210 nạp model mất ~0.9 s nên cần timeout dài hơn self.timeout)."""
+        return self._transact(algorithm_frame(name), self._ok, timeout=max(self.timeout, timeout))
 
     def request_blocks(self):
         def done(frames):

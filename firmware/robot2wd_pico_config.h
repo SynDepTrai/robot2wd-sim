@@ -59,9 +59,9 @@ ROBOT ORIENTATION
 #define PWM_BITS 10
 #define PWM_FREQUENCY 20000
 
-// Khi tiến, encoder trái đếm ÂM nên phải đảo; encoder phải đếm DƯƠNG. MOTORx_INV: kiểm tra lại bằng test_motors.
-#define MOTOR1_ENCODER_INV true
-#define MOTOR2_ENCODER_INV false
+// Kiểm chứng thực tế trên linorobot2_hardware (rp2040-encoder-library): khi tiến, encoder trái đếm DƯƠNG, phải đếm ÂM.
+#define MOTOR1_ENCODER_INV false
+#define MOTOR2_ENCODER_INV true
 #define MOTOR3_ENCODER_INV false
 #define MOTOR4_ENCODER_INV false
 #define MOTOR1_INV false
