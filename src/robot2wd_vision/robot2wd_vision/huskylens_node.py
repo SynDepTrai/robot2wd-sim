@@ -22,6 +22,7 @@ class HuskyLensNode(Node):
         self.declare_parameter("rate", 10.0)
         self.declare_parameter("frame_id", "huskylens")
         self.declare_parameter("timeout", 0.1)
+        self.declare_parameter("connect_timeout", 4.0)
         g = lambda n: self.get_parameter(n).value
         if g("algorithm") not in ALGORITHMS:
             raise ValueError(f"algorithm phải là một trong {sorted(ALGORITHMS)}")
@@ -42,7 +43,7 @@ class HuskyLensNode(Node):
         lens = None
         try:
             lens = HuskyLens(self._factory(), timeout=self.get_parameter("timeout").value)
-            lens.knock()
+            lens.knock(wait=self.get_parameter("connect_timeout").value)
             lens.set_algorithm(self.get_parameter("algorithm").value)
         except (OSError, TimeoutError) as e:
             if lens is not None:

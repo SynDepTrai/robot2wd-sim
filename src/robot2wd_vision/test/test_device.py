@@ -61,6 +61,19 @@ def test_no_response_times_out_instead_of_hanging():
         HuskyLens(FakeBus(), timeout=0.05).request_blocks()
 
 
+def test_knock_retries_while_port_stays_open_for_k210_reboot():
+    """CP2102N trên Linux có thể làm K210 khởi động lại ~3 s lúc open(): phải thử lại KNOCK mà không đóng cổng."""
+    bus = FakeBus(b"", b"", b"", build_frame(CMD_RETURN_OK))
+    lens = HuskyLens(bus, timeout=0.02)
+    assert lens.knock(wait=0.5, retry_interval=0.01)
+    assert bus.written == [build_frame(CMD_REQUEST_KNOCK)] * 4
+
+
+def test_knock_with_wait_still_raises_timeout_if_device_never_replies():
+    with pytest.raises(TimeoutError):
+        HuskyLens(FakeBus(), timeout=0.02).knock(wait=0.06, retry_interval=0.01)
+
+
 def test_unknown_algorithm_is_rejected_before_writing():
     bus = FakeBus()
     with pytest.raises(ValueError, match="thuật toán"):

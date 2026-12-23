@@ -54,8 +54,18 @@ class HuskyLens:
     def _ok(frames):
         return True if any(f.command == CMD_RETURN_OK for f in frames) else None
 
-    def knock(self) -> bool:
-        return self._transact(build_frame(CMD_REQUEST_KNOCK), self._ok)
+    def knock(self, wait: float = 0.0, retry_interval: float = 0.25) -> bool:
+        """Gửi KNOCK. Khi wait > 0, giữ nguyên cổng mở và thử lại tới hết thời gian chờ
+        (mở cổng CP2102N trên Linux có thể nháy DTR/RTS làm chip K210 khởi động lại ~3 s)."""
+        deadline = time.monotonic() + max(0.0, wait)
+        while True:
+            try:
+                return self._transact(build_frame(CMD_REQUEST_KNOCK), self._ok)
+            except TimeoutError:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise
+                time.sleep(min(retry_interval, remaining))
 
     def set_algorithm(self, name: str) -> bool:
         return self._transact(algorithm_frame(name), self._ok)

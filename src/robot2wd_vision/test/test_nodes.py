@@ -73,6 +73,35 @@ def test_real_node_survives_missing_device():
     node.destroy_node()
 
 
+def test_real_node_waits_for_k210_reboot_without_reopening_port():
+    """Khi K210 khởi động lại sau lúc mở cổng USB, node phải giữ nguyên cổng mở chờ KNOCK thay vì đóng/mở lặp."""
+    from robot2wd_vision.huskylens_node import HuskyLensNode
+
+    class BootingBus(ScriptedBus):
+        def __init__(self, silent_knocks):
+            super().__init__()
+            self._silent = silent_knocks
+
+        def write(self, data):
+            if data[4] == 0x2C and self._silent > 0:
+                self.written.append(bytes(data))
+                self._silent -= 1
+                return
+            super().write(data)
+
+    opens = 0
+    bus = BootingBus(silent_knocks=3)
+
+    def factory():
+        nonlocal opens
+        opens += 1
+        return bus
+
+    node = HuskyLensNode(transport_factory=factory)
+    assert node.connected and opens == 1 and not bus.closed
+    node.destroy_node()
+
+
 def test_real_node_closes_the_port_when_the_device_stops_answering():
     """Rút cáp USB: phải đóng cổng cũ, nếu không lần kết nối lại không mở được cổng."""
     from robot2wd_vision.huskylens_node import HuskyLensNode
