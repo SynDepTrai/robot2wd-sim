@@ -1,183 +1,278 @@
-# Robot 2WD tự hành (Pi 4 + Pico + RPLIDAR A1M8) — mô phỏng và code
+<div align="center">
 
-Workspace ROS 2 Jazzy cho robot 2 bánh vi sai: SLAM, AMCL, Nav2, tuần tra waypoint và các script đánh giá.
-Mô phỏng chạy bằng Gazebo Harmonic (headless được, không cần GPU). Cùng các launch/config đó chuyển sang robot thật
-bằng `real.launch.py`.
+# 🤖 Robot Tự Hành 2WD — ROS 2 Jazzy (Pi 4 + Pico + RPLIDAR A1M8 + HuskyLens)
 
+**Hệ thống robot 2 bánh vi sai trọn gói từ phần cứng đến phần mềm: CAD cắt laser 1:1, sơ đồ đấu dây, firmware micro-ROS trên Pico, mô phỏng Gazebo Harmonic, SLAM, Nav2 và xác nhận trạm bằng AI HuskyLens.**
+
+![ROS 2 Jazzy](https://img.shields.io/badge/ROS%202-Jazzy-22314E?logo=ros&logoColor=white)
+![Gazebo Harmonic](https://img.shields.io/badge/Gazebo-Harmonic-F58113)
+![Hardware](https://img.shields.io/badge/Hardware-Pi%204%20%2B%20Pico%20RP2040-C51A4A?logo=raspberrypi&logoColor=white)
+![Firmware](https://img.shields.io/badge/Firmware-micro--ROS-00979D)
+![Status](https://img.shields.io/badge/Real%20Robot-Verified%20on%20LiPo%203S-2EA44F)
+
+[Hồ sơ phần cứng](hardware/README.md) · [Bảng chi phí (BOM)](hardware/BOM_CHI_PHI.md) · [Firmware Pico](firmware/README.md) · [Chạy robot thật](docs/bringup.md) · [HuskyLens AI](docs/huskylens.md) · [Báo cáo đánh giá](docs/results/report.md)
+
+</div>
+
+---
+
+## 🧭 Đọc nhanh theo nhu cầu
+
+| Bạn cần xem gì? | Đi tới |
+| :--- | :--- |
+| **Bản vẽ cắt laser DXF, sơ đồ đấu dây 12V/5V/3.3V, kết quả test thật** | [`hardware/README.md`](hardware/README.md) |
+| **Bảng kê linh kiện & đối soát chi phí thực tế (`4.966.492₫`)** | [`hardware/BOM_CHI_PHI.md`](hardware/BOM_CHI_PHI.md) |
+| **Nạp firmware `linorobot2_hardware` lên Pico & bản vá MPU6050 clone** | [`firmware/README.md`](firmware/README.md) |
+| **Hướng dẫn đưa code lên Raspberry Pi 4 & chạy thực tế từng bước** | [`docs/bringup.md`](docs/bringup.md) |
+| **Cấu hình camera AI HuskyLens (xác nhận AprilTag tại trạm tuần tra)** | [`docs/huskylens.md`](docs/huskylens.md) |
+| **Số liệu & biểu đồ đánh giá Nav2 / UMBmark / EKF trong mô phỏng** | [`docs/results/report.md`](docs/results/report.md) |
+
+---
+
+## 🏗️ Kiến trúc hệ thống
+
+```mermaid
+flowchart LR
+  subgraph T2["Tầng 2 — Điều hướng & Cảm biến cao cấp"]
+    PI["Raspberry Pi 4 (4GB)<br/>Ubuntu 24.04 + ROS 2 Jazzy<br/>EKF · SLAM · Nav2 · Patrol"]
+    LIDAR["RPLIDAR A1M8<br/>/dev/robot2wd_lidar"]
+    CAM["HuskyLens AI (K210)<br/>/dev/robot2wd_huskylens<br/>3 Mbps USB"]
+    LIDAR -->|"/scan"| PI
+    CAM -->|"/huskylens/detections"| PI
+  end
+
+  subgraph T1["Tầng 1 — Truyền động & Nguồn LiPo 3S"]
+    PICO["Raspberry Pi Pico<br/>micro-ROS (921600 baud)<br/>/dev/robot2wd_pico"]
+    L298N["L298N (đã tháo jumper)<br/>2× GA25-370 130 RPM"]
+    ENC["2× Hall Encoder (3.3V)<br/>1980 xung/vòng"]
+    IMU["MPU6050 (I2C 0x68)"]
+    PWR["LiPo 3S 2200mAh<br/>Cầu chì 10A · Buck 5V 5A"]
+    PICO -->|"PWM + DIR"| L298N
+    ENC -->|"GP2-GP5"| PICO
+    IMU -->|"GP0-GP1"| PICO
+    PWR -.->|"12V / 5V"| L298N
+    PWR -.->|"5V 5A"| PI
+  end
+
+  PI <-->|"/cmd_vel · /odom/unfiltered · /imu/data"| PICO
 ```
-src/
-  robot2wd_description/   thông số robot (robot_params.yaml) + URDF xacro
-  robot2wd_bringup/       world, bridge, launch (sim / slam / nav / real), config EKF, slam_toolbox, Nav2, map
-  robot2wd_apps/          patrol (waypoint, xác nhận trạm bằng tag), metrics, eval_umbmark / eval_nav / eval_ekf_compare
-  robot2wd_vision/        HuskyLens: đọc qua USB trên Pi (huskylens_node) và bản mô phỏng (huskylens_sim)
-scripts/                  cài môi trường, tạo map, chạy thí nghiệm
-firmware/                 cấu hình linorobot2_hardware cho Raspberry Pi Pico
-hardware/                 hồ sơ phần cứng trọn gói: CAD cắt laser DXF, sơ đồ đấu dây, BOM 4,97 triệu, patch MPU6050, tool test
-docs/superpowers/         thiết kế (specs/) và kế hoạch thực hiện (plans/)
+
+### Hình ảnh bố trí phần cứng 2 tầng
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="hardware/diagrams/so_do_sap_xep_tang1_hoan_chinh_final.png" alt="Bố trí Tầng 1" width="100%" /><br/>
+      <sub><b>Tầng 1 (Mica 5 mm):</b> Pin LiPo 3S, L298N, Buck 5V, Pico, MPU6050, HuskyLens</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="hardware/diagrams/bo_tri_tang2_chieu_chuan.png" alt="Bố trí Tầng 2" width="100%" /><br/>
+      <sub><b>Tầng 2 (Mica 3 mm):</b> Raspberry Pi 4, công tắc tổng KCD4, vị trí RPLIDAR A1M8</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>📐 Xem thêm: Bản vẽ cắt laser 1:1 & Sơ đồ đấu dây nguồn / tín hiệu</summary>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="hardware/cad/ban_ve_cat_laser_preview.png" alt="Bản vẽ cắt laser DXF" width="100%" /><br/>
+      <sub>File DXF 1:1 tại <code>hardware/cad/</code></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="hardware/diagrams/so_do_dau_day_nguon_12v_5v.png" alt="Sơ đồ nguồn 12V/5V" width="100%" /><br/>
+      <sub>Sơ đồ nguồn 12V/5V & bảo vệ (xem đủ 6 sơ đồ ở <code>hardware/diagrams/</code>)</sub>
+    </td>
+  </tr>
+</table>
+
+</details>
+
+---
+
+## ✅ Kết quả kiểm chứng
+
+### 1. Nghiệm thu trên robot thật (Pin LiPo 3S — 23/12/2026)
+
+| Hạng mục kiểm thử (ROS 2 Jazzy trên Pi 4) | Kết quả đo thực tế |
+| :--- | :--- |
+| Bộ test đơn vị `pytest` trên Pi 4 | **`117 / 118` đạt** *(1 test biểu đồ thiếu `matplotlib` không dùng trên xe)* |
+| Cổng `udev` cố định | `/dev/robot2wd_pico`, `/dev/robot2wd_huskylens` nhận đúng tự động |
+| Camera AI `HuskyLens` (`tag_recognition`) | Phát `/huskylens/detections` ổn định **`10 Hz`** qua USB `3 Mbps` |
+| Cảm biến `MPU6050` (`/imu/data`) | Hoạt động qua patch clone (`acc ≈ (0.46, 0.30, 9.84) m/s²`, `gyro ≈ 0`) |
+| Bám tốc độ PID (`/cmd_vel = +0,080 m/s`, `2,5 s`) | **`avg_vx = +0,0771 m/s` (`96,4%`)**, lệch ngang `-0,9 mm`, phanh về `0,0000 m/s` |
+| Nhiệt độ & nguồn tải toàn phần | CPU Pi 4 **`37,0°C`**, **`0`** cảnh báo sụt áp / quá dòng USB |
+
+### 2. Đánh giá trong mô phỏng (Gazebo Harmonic)
+
+| Thí nghiệm (đồng bộ thông số robot thật) | Kết quả |
+| :--- | :--- |
+| **Nav2** — 20 đích ngẫu nhiên | **`20 / 20` thành công** · sai số vị trí thật `0,069 ± 0,035 m` |
+| **UMBmark** — hình vuông cạnh `1,5 m` (`odom_ang_bias = 0,01`) | `0,137 m` (CW) và `0,110 m` (CCW), sai số hướng đổi dấu (đúng dấu hiệu sai số hệ thống) |
+| **EKF** — sai số hướng cuối (encoder lệch `0,02`, gyro bias `0,003`) | Không IMU: `0,629 rad` · Encoder + IMU: `0,367 ± 0,147 rad` · Chỉ góc từ IMU: `0,238 rad` |
+
+> Chi tiết phương pháp đo và phân tích nằm tại [`docs/results/README.md`](docs/results/README.md) và [`docs/results/report.md`](docs/results/report.md).
+
+---
+
+## 📂 Cấu trúc kho mã nguồn
+
+```text
+robot2wd-sim/
+├── src/
+│   ├── robot2wd_description/   # Thông số vật lý (robot_params.yaml) & URDF xacro
+│   ├── robot2wd_bringup/       # Launch (sim / slam / nav / real), EKF, slam_toolbox, Nav2, map
+│   ├── robot2wd_apps/          # Tuần tra waypoint + xác nhận tag, script đánh giá UMBmark/Nav/EKF
+│   └── robot2wd_vision/        # Driver HuskyLens thật (huskylens_node) & mô phỏng (huskylens_sim)
+├── firmware/                   # Cấu hình linorobot2_hardware (robot2wd_pico_config.h) cho Pico
+├── hardware/                   # Trọn bộ phần cứng: CAD DXF, 7 sơ đồ, BOM 4,97 triệu, patch IMU, tool test
+├── scripts/                    # Cài môi trường sim/robot, udev rules, autostart systemd, chạy eval
+└── docs/                       # Hướng dẫn bringup, HuskyLens, báo cáo kết quả & quyết định thiết kế
 ```
 
-## 1. Cài môi trường
+---
 
-Ubuntu 24.04 (laptop hoặc Pi 4). Trên máy chuẩn:
+## 🚀 Bắt đầu nhanh
+
+### Nhánh A — Chạy mô phỏng (Ubuntu 24.04 trên Laptop / PC)
+
+**1. Cài môi trường và build workspace:**
 
 ```bash
 sudo bash scripts/setup_sim_env.sh
-```
-
-Script mặc định dùng mirror OSUOSL cho kho ROS (`ROS_APT_BASE`), vì `packages.ros.org` trả sai chứng chỉ TLS trong sandbox.
-Trên máy thường có thể đặt `ROS_APT_BASE=http://packages.ros.org/ros2/ubuntu`.
-
-**Chỉ trong sandbox cloud** `/usr/bin/python3` trỏ về 3.13 nên cần chạy thêm
-`sudo bash scripts/sandbox_use_python312.sh`. Trên Ubuntu 24.04 chuẩn mặc định đã là 3.12.
-
-## 2. Build và chạy mô phỏng
-
-```bash
-source scripts/env.sh          # nạp ROS, đặt ROS_DOMAIN_ID=0 (khớp firmware Pico)
+source scripts/env.sh                # nạp ROS 2 Jazzy, đặt ROS_DOMAIN_ID=0
 colcon build --symlink-install
 source install/setup.bash
+```
 
-# Terminal 1: Gazebo + cầu nối (thêm headless:=false nếu có màn hình)
+<details>
+<summary>⚙️ Lưu ý tùy chọn về mirror ROS và môi trường sandbox</summary>
+
+- `setup_sim_env.sh` mặc định dùng mirror OSUOSL (`ROS_APT_BASE`); trên mạng thường có thể đặt `ROS_APT_BASE=http://packages.ros.org/ros2/ubuntu`.
+- Chỉ trong sandbox cloud có `/usr/bin/python3` trỏ tới 3.13 mới cần chạy thêm `sudo bash scripts/sandbox_use_python312.sh` (Ubuntu 24.04 chuẩn mặc định đã là Python 3.12).
+
+</details>
+
+**2. Chạy Gazebo + SLAM hoặc Nav2 + Tuần tra:**
+
+```bash
+# Terminal 1: Khởi động Gazebo + bridge (thêm headless:=false nếu muốn mở cửa sổ 3D)
 ros2 launch robot2wd_bringup sim.launch.py
 
-# Terminal 2a: xây map mới (EKF + slam_toolbox), lái bằng teleop rồi lưu map
+# Terminal 2a: Tạo bản đồ mới (EKF + slam_toolbox) và lái bằng bàn phím
 ros2 launch robot2wd_bringup slam.launch.py use_sim_time:=true
 ros2 run teleop_twist_keyboard teleop_twist_keyboard
-
-# hoặc tự động: chạy một vòng và lưu src/robot2wd_bringup/maps/room.*
+# Hoặc chạy tự động một vòng và lưu map vào src/robot2wd_bringup/maps/room.*:
 bash scripts/make_room_map.sh
 
-# Terminal 2b: điều hướng trên map có sẵn. Trong sim robot bắt đầu ở gốc map nên thêm set_initial_pose:=true;
-# trên robot thật bỏ tham số này và đặt pose bằng "2D Pose Estimate" trong RViz (Nav2 chờ tối đa 300 s)
-ros2 launch robot2wd_bringup nav.launch.py use_sim_time:=true set_initial_pose:=true map:=$(ros2 pkg prefix robot2wd_bringup)/share/robot2wd_bringup/maps/room.yaml
+# Terminal 2b: Điều hướng Nav2 trên map có sẵn
+ros2 launch robot2wd_bringup nav.launch.py use_sim_time:=true set_initial_pose:=true \
+  map:=$(ros2 pkg prefix robot2wd_bringup)/share/robot2wd_bringup/maps/room.yaml
 
-# Terminal 3: tuần tra các waypoint có tên (file mẫu: src/robot2wd_apps/config/waypoints.yaml)
-ros2 run robot2wd_apps patrol --ros-args -p waypoints:=src/robot2wd_apps/config/waypoints.yaml -p loops:=2 -p use_sim_time:=true
+# Terminal 3: Tuần tra theo danh sách waypoint
+ros2 run robot2wd_apps patrol --ros-args \
+  -p waypoints:=src/robot2wd_apps/config/waypoints.yaml -p loops:=2 -p use_sim_time:=true
 ```
 
-**Xác nhận trạm bằng HuskyLens:** thêm `huskylens:=true` khi chạy `sim.launch.py` và khai báo `tag: <ID>` cho waypoint;
-robot tới trạm sẽ đợi thấy đúng tag, căn tag vào giữa ảnh, rồi mới tính là thành công. Xem `docs/huskylens.md`.
+- **Xác nhận trạm bằng HuskyLens:** thêm `huskylens:=true` vào `sim.launch.py` và khai báo `tag: <ID>` trong file waypoint — robot tới trạm sẽ đợi thấy đúng tag và căn giữa ảnh trước khi tính hoàn thành (xem [`docs/huskylens.md`](docs/huskylens.md)).
+- `patrol` in mỗi điểm một dòng `PATROL_RESULT name=... loop=... ok=True|False`, tự bỏ qua điểm quá hạn (`-p goal_timeout:=150`) và đi tiếp.
 
-`patrol` in mỗi điểm một dòng `PATROL_RESULT name=... loop=... ok=True|False`, bỏ qua điểm thất bại hoặc quá hạn
-(`-p goal_timeout:=150`) và đi tiếp. Mã thoát 2 chỉ khi file waypoint sai.
+---
 
-## 3. Đánh giá (hướng C)
+### Nhánh B — Triển khai trên robot thật (Raspberry Pi 4 + Pico)
 
-Mỗi thí nghiệm có script bọc sẵn: dựng sim, chạy, dọn dẹp tiến trình, ghi CSV vào `results/`.
+> Xem hướng dẫn đầy đủ từng bước kiểm tra tại **[`docs/bringup.md`](docs/bringup.md)**.
 
-```bash
-bash scripts/run_eval.sh umbmark --side 1.5 --runs 3     # sai số hình vuông hở, cả hai chiều
-bash scripts/run_eval.sh nav --n 20 --seed 1             # tỉ lệ thành công Nav2 + sai số vị trí thật
-bash scripts/run_eval.sh ekf                             # EKF có IMU và không IMU, cùng một lần chạy
-```
-
-Vị trí thật lấy từ Gazebo (`/ground_truth/pose`), chỉ có trong mô phỏng. Nhiễu odometry của sim
-(`odom_noise`: 2% vận tốc dài, 3% vận tốc góc, thêm `odom_ang_bias` rad/s) được thêm vào vì odom gốc của Gazebo hoàn hảo.
-
-Chạy cả loạt (UMBmark 5 lần mỗi chiều, EKF 10 lần với 10 chuỗi nhiễu, Nav2 20 đích; khoảng 1 giờ) và sinh báo cáo:
-
-```bash
-bash scripts/run_eval_batch.sh
-```
-
-Kết quả mới nhất: `docs/results/report.md` (bảng, biểu đồ) và phân tích ở `docs/results/README.md`. Tóm tắt:
-
-| Thí nghiệm | Kết quả |
-|---|---|
-| Nav2, 20 đích ngẫu nhiên | 20/20 thành công; sai số vị trí thật 0,069 ± 0,035 m |
-| UMBmark, cạnh 1,5 m (`odom_ang_bias` 0,01) | 0,137 m và 0,110 m theo hai chiều, sai số hướng đổi dấu: dấu hiệu sai số hệ thống |
-| EKF, sai số hướng cuối (encoder lệch 0,02 rad/s, gyro bias 0,003 rad/s) | không IMU 0,629; encoder + IMU 0,367 ± 0,147 (tuỳ dấu bias); vận tốc góc chỉ từ IMU 0,238 rad |
-
-Kết luận về EKF phụ thuộc tỉ lệ giữa bias encoder và bias con quay (cả hai đều là giả định); xem `docs/results/README.md` và cách
-đo trên robot thật để chọn cấu hình.
-
-## 4. Chạy trên robot thật
-
-Làm theo **`docs/bringup.md`** (từng bước, có cách kiểm tra). Tóm tắt:
+**1. Cài ROS 2 Jazzy, `micro_ros_agent`, `sllidar_ros2` và luật `udev` trên Pi 4:**
 
 ```bash
 bash scripts/setup_robot.sh
 ```
 
-Script này chạy trên Pi 4: cài ROS 2 Jazzy không kèm Gazebo, build `micro_ros_agent` và `sllidar_ros2` từ mã nguồn
-(Jazzy chưa có gói apt cho hai gói này) vào `src/third_party/`, cài luật udev cho `/dev/robot2wd_pico`, `/dev/robot2wd_lidar`
-và `/dev/robot2wd_huskylens`.
-Firmware Pico: `firmware/README.md` (cấu hình `firmware/robot2wd_pico_config.h` cho linorobot2_hardware, sơ đồ chân, hiệu chỉnh).
-Hồ sơ phần cứng, bản vẽ CAD DXF, sơ đồ đấu dây, BOM thực tế và kết quả test thật ngày 23/12/2026: **`hardware/README.md`** và **`hardware/BOM_CHI_PHI.md`**.
+**2. Nạp firmware Pico:**
+- Dùng cấu hình [`firmware/robot2wd_pico_config.h`](firmware/robot2wd_pico_config.h) với `linorobot2_hardware` (nhánh `jazzy`).
+- Nếu dùng mạch `GY-521 / MPU6050` bản clone, áp thêm [`hardware/patches/default_imu_mpu6050_clone.patch`](hardware/patches/default_imu_mpu6050_clone.patch) (chi tiết trong [`firmware/README.md`](firmware/README.md)).
+
+**3. Khởi chạy SLAM hoặc Nav2 trên xe thật:**
 
 ```bash
-ros2 launch robot2wd_bringup real.launch.py mode:=slam serial_port:=/dev/robot2wd_pico lidar_port:=/dev/robot2wd_lidar
+# Chế độ lập bản đồ (SLAM)
+ros2 launch robot2wd_bringup real.launch.py mode:=slam \
+  serial_port:=/dev/robot2wd_pico lidar_port:=/dev/robot2wd_lidar
+
+# Chế độ tự hành (Nav2) — đặt vị trí ban đầu bằng "2D Pose Estimate" trong RViz
+ros2 launch robot2wd_bringup real.launch.py mode:=nav map:=$HOME/maps/phong.yaml \
+  serial_port:=/dev/robot2wd_pico lidar_port:=/dev/robot2wd_lidar
+
+# (Tùy chọn) Tự chạy khi bật nguồn Pi qua systemd (/etc/default/robot2wd):
+bash scripts/install_autostart.sh --now
 ```
 
-```bash
-ros2 launch robot2wd_bringup real.launch.py mode:=nav map:=$HOME/maps/phong.yaml serial_port:=/dev/robot2wd_pico lidar_port:=/dev/robot2wd_lidar
-```
+---
 
-Tự chạy khi bật Pi (dịch vụ systemd, cấu hình ở `/etc/default/robot2wd`): `bash scripts/install_autostart.sh --now`; xem `docs/bringup.md` mục 9.
+## 📏 Thông số robot chuẩn
 
-Đã đối chiếu với mã nguồn linorobot2_hardware và sllidar_ros2: firmware phát `/odom/unfiltered` và `/imu/data`
-(MPU6050 không có từ kế nên không cần bộ lọc Madgwick), nhận `/cmd_vel`, serial 921600 baud; sllidar chạy chế độ quét điển hình
-của A1M8 như launch A1 chính thức. Launch thật không chứa node mô phỏng nào.
+Nguồn duy nhất cho URDF và script khám phá nằm ở [`src/robot2wd_description/config/robot_params.yaml`](src/robot2wd_description/config/robot_params.yaml) (gốc `base_link` ở tâm trục 2 bánh chính). Khi sửa thông số, cần cập nhật khớp `nav2_params.yaml` — `test_params_consistency.py` sẽ tự động kiểm tra chéo.
 
-## 5. Thông số robot và giả định cần đo lại
+| Thông số | Giá trị | Ghi chú / Nguồn |
+| :--- | :--- | :--- |
+| Khung cơ khí | `0,25 × 0,20 m`, cao `0,09 m` | Mica 2 tầng (`5 mm` + `3 mm`); thân từ `x = −0,075 m` (đuôi) đến `+0,175 m` (mũi) |
+| Đường kính bánh / Track | `0,065 m` / `0,23 m` | Bánh `65 mm`, track tâm–tâm `0,23 m` (`0,26 m` mép–mép) |
+| Động cơ & Encoder | `GA25-370 12V 130 RPM` · `1980` xung/vòng | Đấu thẳng `3,3V` từ Pico Pin 36 (không cấp `5V`, không dùng `TXS0108E`) |
+| Driver L298N | `USE_GENERIC_2_IN_MOTOR_DRIVER` | **Bắt buộc tháo 2 jumper `ENA/ENB`** (3 chân GPIO/motor) |
+| Giới hạn vận tốc Nav2 | `0,25 m/s` · `1,0 rad/s` | Chừa dư sụt áp L298N (firmware giới hạn `85% = 0,376 m/s`) |
+| Vị trí & hướng `MPU6050` | `imu_yaw = −1,5708 rad` | Mặt ngửa, mũi tên `+Y` hướng đầu xe (`I2C0 0x68`) |
+| Vị trí `HuskyLens` | `x ≈ +0,17 m`, cao `0,085 m` | Gắn mũi tầng 1, thấp hơn mặt quét LiDAR |
+| Vị trí `RPLIDAR A1M8` | `lidar_x = +0,125 m`, cao `~0,15 m` | Theo DXF; vùng mù `< 0,15 m` (~10 cm trước mũi xe) |
 
-Nguồn: bảng phần cứng chuẩn 22/12/2026 (bản vẽ cắt laser DXF và mạch thật). Gốc toạ độ `base_link` ở giữa trục hai bánh.
+> **2 mục cần chốt sau khi lắp thân RPLIDAR A1M8:** kiểm tra góc `lidar_yaw` (`0` hay `3.14159` trên RViz) và chạy `calibration` chốt `COUNTS_PER_REV1/2` cho từng bánh.
 
-Các giá trị nằm trong `src/robot2wd_description/config/robot_params.yaml`. File này sinh URDF và là nguồn tốc độ cho script khám phá map.
-Cấu hình Nav2 (`nav2_params.yaml`: tốc độ, footprint) **ghi tay lại** các giá trị đó; sau khi sửa `robot_params.yaml` phải sửa theo,
-và `test_params_consistency.py` sẽ báo lỗi nếu hai bên lệch nhau.
+---
 
-| Thông số | Giá trị | Nguồn |
-|---|---|---|
-| Đường kính bánh | 0,065 m | người dùng xác nhận |
-| Track (tâm–tâm) | 0,23 m | **cần đo chốt**; 0,26 m mép–mép trừ bề rộng bánh 0,03 m, cả hai do người dùng đo |
-| Động cơ | GA25-370 12 V, 130 rpm | firmware giới hạn 85% = 110,5 rpm = 0,376 m/s |
-| Tốc độ tối đa | 0,25 m/s, 1,0 rad/s | tự chọn, còn dư cho sụt áp L298N; bánh ngoài cần 107 rpm khi vừa chạy vừa quay hết mức |
-| Khung | 0,25 × 0,20 m, cao 0,09 m | mica 2 tầng; thân từ x = −0,075 (đuôi) đến +0,175 m (mũi) |
-| Độ cao LiDAR | 0,15 m | xấp xỉ, đo lại khi lắp |
-| Vị trí HuskyLens | trước trục bánh 0,17 m, cao 0,085 m | xấp xỉ, đo lại tâm ống kính |
-| Hướng MPU6050 (`imu_yaw`) | −1,5708 rad | mặt ngửa, mũi tên +Y hướng đầu xe |
-| Vị trí LiDAR (`lidar_x`) | 0,125 m trước trục bánh | bản vẽ DXF |
-| Góc lắp LiDAR (`lidar_yaw`) | 0 rad | **giả định**; nếu vật trước robot hiện ra phía sau trên RViz thì đặt `lidar_yaw: 3.14159` |
-| Số xung encoder/vòng bánh | 1980 | đo trên xe; chốt lại từng bánh bằng công cụ calibration |
-| Trọng tâm lệch trước trục bánh | 0,05 m | **giả định**; bản đầu để trọng tâm ngay trục bánh thì sim bị ngửa ra sau khi phanh |
-| Nhiễu IMU | 0,005 rad/s, 0,05 m/s² | **giả định** (MPU6050 giá rẻ) |
-
-LiDAR A1M8 không đo được vật gần hơn 0,15 m, nên có một vùng mù khoảng 10 cm ngay trước mũi xe.
-
-Trên robot thật cũng cần cân bằng như vậy: đặt pin và Pi lệch về phía bánh mắt trâu, nếu không robot sẽ ngửa khi phanh
-và LiDAR bị nghiêng.
-
-## 6. Điểm cần kiểm tra khi làm firmware
-
-- **L298N** dùng `USE_GENERIC_2_IN_MOTOR_DRIVER`: theo mã nguồn linorobot2_hardware, chế độ này nối 2 chân hướng vào IN1/IN2
-  và chân PWM vào ENA/ENB, nên **phải tháo jumper ENA/ENB**, mỗi motor 3 chân GPIO. Checklist trong BOM là đúng.
-- Encoder cấp 3,3 V từ chân 36 của Pico và nối thẳng, không dùng TXS0108E. Không cấp 5 V cho encoder khi nối thẳng.
-- Chi tiết và sơ đồ chân: `firmware/README.md`.
-
-## 7. Chạy test
+## 🧪 Kiểm thử & Đánh giá tự động
 
 ```bash
 source scripts/env.sh && source install/setup.bash
-python3 -m pytest      # ~11 phút (có test SLAM và Nav2 chạy trong Gazebo); pytest.ini chỉ chọn test của robot2wd
-python3 -m pytest src/robot2wd_apps/test src/robot2wd_description/test -q   # nhanh, không cần sim
+
+# Test nhanh (không cần Gazebo)
+python3 -m pytest src/robot2wd_apps/test src/robot2wd_description/test -q
+
+# Toàn bộ bộ test (bao gồm tích hợp SLAM & Nav2 trong Gazebo, ~11 phút)
+python3 -m pytest
+
+# Chạy từng thí nghiệm đánh giá (ghi CSV vào results/)
+bash scripts/run_eval.sh umbmark --side 1.5 --runs 3
+bash scripts/run_eval.sh nav --n 20 --seed 1
+bash scripts/run_eval.sh ekf
+
+# Chạy trọn bộ batch (~1 giờ) và sinh báo cáo tự động
+bash scripts/run_eval_batch.sh
 ```
 
-Các test tích hợp tự dựng sim. Nếu còn tiến trình Gazebo/ROS cũ đang chạy, phiên test dừng ngay (mã 2) và liệt kê chúng.
+---
 
-## 8. Xử lý sự cố
+## 🛠️ Xử lý sự cố & Lựa chọn kỹ thuật
 
-- **Nav2 không lên, AMCL không bao giờ active**: trong log có dòng `map_server: failed to send response to /map_server/change_state (timeout)`
-  và `lifecycle_manager_localization` không bao giờ báo "Managed nodes are active". Đây là phản hồi dịch vụ lifecycle bị mất lúc khởi động
-  (thấy khi CPU bận, lỗi khám phá DDS/Nav2). Dừng `nav.launch.py` và chạy lại; test tự động thử lại tối đa 3 lần.
-- **Nav2 chờ mãi, log lặp "AMCL cannot publish a pose or update the transform"**: chưa đặt pose ban đầu. Đặt bằng RViz hoặc
-  `ros2 topic pub --once /initialpose geometry_msgs/msg/PoseWithCovarianceStamped ...`; Nav2 chờ tối đa 300 s.
-- **Script `eval_*` / `make_room_map.sh` kết thúc ngay với "LỖI"**: sim, EKF hoặc Nav2 chưa chạy (hoặc khác `ROS_DOMAIN_ID`). Chúng hết thời gian chờ theo đồng hồ thật.
-- **Phiên test dừng ngay (mã 2)**: còn tiến trình ROS/Gazebo cũ, dừng chúng theo danh sách được in ra.
+<details>
+<summary>🔧 Xử lý sự cố thường gặp (Nav2, AMCL, ROS_DOMAIN_ID, pytest)</summary>
 
-## 9. Lựa chọn kỹ thuật đã ghi lại
+- **Nav2 không lên, AMCL không active:** lỗi mất phản hồi dịch vụ lifecycle khi CPU bận (`map_server: failed to send response`). Dừng `nav.launch.py` và chạy lại (bộ test tự động thử lại tối đa 3 lần).
+- **AMCL báo `cannot publish a pose or update the transform`:** chưa đặt pose ban đầu. Dùng nút `2D Pose Estimate` trên RViz hoặc publish `/initialpose` (Nav2 chờ tối đa 300 s).
+- **Script `eval_*` / `make_room_map.sh` báo lỗi ngay:** kiểm tra sim/EKF/Nav2 đã chạy chưa và có cùng `ROS_DOMAIN_ID=0` không.
+- **Phiên `pytest` dừng với mã thoát 2:** còn tiến trình Gazebo/ROS cũ đang chạy nền — dừng các tiến trình được in ra rồi chạy lại.
+- **MPU6050 báo `IMU init failed` trên Pico:** áp patch [`hardware/patches/default_imu_mpu6050_clone.patch`](hardware/patches/default_imu_mpu6050_clone.patch).
 
-- Controller Nav2: RegulatedPurePursuit (nhẹ hơn MPPI, hợp Pi 4 và robot chậm); `planner tolerance` 0,1 m nên đích trong vật cản thất bại thay vì trượt sang ô kề.
-- Costmap dùng footprint đa giác 0,25 × 0,26 m (lệch về trước 5 cm so với trục bánh) thay vì `robot_radius`.
-- Sim dùng LiDAR 360 tia/vòng (A1M8 thật khoảng 1450) cho nhẹ; sửa `lidar_samples` nếu muốn sát thực tế.
-- Quyết định chi tiết, lý do, việc chưa làm và những gì cần kiểm chứng trên phần cứng nằm trong `docs/superpowers/decisions.md`.
+</details>
+
+<details>
+<summary>🧠 Lựa chọn kỹ thuật đã ghi nhận</summary>
+
+- **Controller Nav2:** `RegulatedPurePursuit` (nhẹ hơn MPPI, hợp Pi 4 và robot tốc độ thấp); `planner tolerance = 0,1 m` để đích nằm trong vật cản báo thất bại thay vì trượt sang ô kề.
+- **Footprint costmap:** đa giác `0,25 × 0,26 m` lệch trước `5 cm` so với trục bánh thay vì hình tròn `robot_radius`.
+- **Cân bằng trọng tâm:** pin LiPo và Pi 4 đặt lệch về phía bánh mắt trâu (`~5 cm` trước trục bánh) để tránh ngửa xe khi phanh gấp làm nghiêng LiDAR.
+- **Tối ưu mô phỏng:** LiDAR mô phỏng `360` tia/vòng (A1M8 thật ~1450) để chạy nhẹ trên CPU không GPU; có thể chỉnh `lidar_samples` khi cần.
+- Chi tiết lý do và các hạng mục đánh đổi nằm tại [`docs/superpowers/decisions.md`](docs/superpowers/decisions.md).
+
+</details>
